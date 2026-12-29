@@ -625,6 +625,7 @@ struct InsightsView: View {
             return
         }
         model.ruleAddedMessage = nil
+        model.acceptMessage = nil
         var draft = draft
         draft.action = action
         ruleEditorRequest = RuleEditorRequest(app: nil, rule: nil, draft: draft)
