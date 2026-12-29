@@ -388,6 +388,16 @@ extension InsightsProposedRule {
     var appInlineName: String { isWebContent ? WebContentProcess.inlineName : appDisplayName }
 }
 
+/// What an Insights app row calls its app (#958). `displayName` is also the
+/// process name a rule from the row saves, so it is never changed for display.
+/// Decided like a rule, so the row and the rule read the same.
+extension InsightsAppSummary {
+    private var isWebContent: Bool { WebContentProcess.matchesRule(processName: displayName, path: processPath) }
+    var appTitle: String { isWebContent ? WebContentProcess.title : displayName }
+    /// The same name inside a sentence.
+    var appInlineName: String { isWebContent ? WebContentProcess.inlineName : displayName }
+}
+
 /// How a process that does an app's networking for it is shown (#169).
 ///
 /// Browsers and many other apps connect from helper processes: Chromium
