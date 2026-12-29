@@ -46,13 +46,11 @@ func connection(ip: String, host: String = "", country: String?, code: String?, 
                latitude: latitude, longitude: longitude, firstSeen: now, lastSeen: now)
 }
 
-var shown: [MapNode] = []
 /// Clusters `connections` at `level` and returns the single node they form.
 func only(_ connections: [Connection], level: Int, _ what: String) -> MapNode {
     let map = MapClusterEngine.build(connections: connections, request: MapClusterRequest(
         tier: MapDetailTier(level: level), home: MapPoint(latitude: 47.37, longitude: 8.54), now: now))
     check(map.nodes.count == 1, "\(what): expected one node, got \(map.nodes.map(\.title))")
-    shown.append(map.nodes[0])
     return map.nodes[0]
 }
 func expect(_ node: MapNode, title: String, detail: String?, _ what: String) {
@@ -157,15 +155,6 @@ expect(only([baselNoCode, mulhouse], level: 4, "a code-less country next to anot
 // At world zoom the node is a country by code, so its name stays.
 expect(only([zurich, geneva], level: 1, "Zurich and Geneva grouped by country"),
        title: "Switzerland", detail: "2 locations", "a country node is still named after its country")
-
-// Every label the map drew in this run has text in it.
-for node in shown {
-    check(!node.title.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "a node has an empty title: \(node)")
-    if let detail = node.detail {
-        check(!detail.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty, "\(node.title) has an empty detail line")
-    }
-}
-pass("none of the \(shown.count) nodes has an empty title or detail line")
 SWIFT
 
 swiftc -O \

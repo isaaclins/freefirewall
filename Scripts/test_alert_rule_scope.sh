@@ -83,20 +83,8 @@ check(matcher.matches(rule: broken, connection: unrelated),
 // #224: the extension reports an address-only flow with the address in BOTH
 // fields. "This host" must store an address rule, and that rule must keep
 // matching the address when a later flow to it carries a name.
-func rememberedThisHost(_ c: Connection, action: RuleAction) -> Rule {
-    let (host, ip) = c.rememberedHostDestination
-    return Rule(processBundleId: c.processBundleId,
-                processPath: c.processPath,
-                processName: c.processName,
-                remoteHost: host,
-                remoteIP: ip,
-                direction: c.direction,
-                action: action,
-                scope: host == nil ? .ip : .domain,
-                priority: 100)
-}
 let numericFlow = connection(host: "203.0.113.10", ip: "203.0.113.10")
-let numericDeny = rememberedThisHost(numericFlow, action: .deny)
+let numericDeny = remembered(numericFlow, .thisHost, allow: false)!
 check(numericDeny.remoteHost == nil && numericDeny.remoteIP == "203.0.113.10" && numericDeny.scope == .ip,
       "This host on an address-only flow stores an address rule (#224)")
 let namedLater = connection(host: "api.example.com", ip: "203.0.113.10")
@@ -104,15 +92,15 @@ check(matcher.decision(for: namedLater, rules: [numericDeny], defaultMode: .sile
       "the remembered address deny still blocks that address when a later flow carries a name (#224)")
 check(matcher.decision(for: connection(host: "api.example.com", ip: "198.51.100.77"), rules: [numericDeny], defaultMode: .silentAllow) == .allow,
       "the remembered address deny does not block the same name at another address")
-let v6Deny = rememberedThisHost(connection(host: "2001:db8::10", ip: "2001:db8::10"), action: .deny)
+let v6Deny = remembered(connection(host: "2001:db8::10", ip: "2001:db8::10"), .thisHost, allow: false)!
 check(v6Deny.remoteHost == nil && v6Deny.remoteIP == "2001:db8::10" && v6Deny.scope == .ip,
       "an IPv6 address-only flow also stores an address rule")
-let named = rememberedThisHost(connection(host: "api.example.com", ip: "203.0.113.10"), action: .allow)
+let named = remembered(connection(host: "api.example.com", ip: "203.0.113.10"), .thisHost, allow: true)!
 check(named.remoteHost == "api.example.com" && named.remoteIP == nil && named.scope == .domain,
       "a flow with a real name still stores a host rule")
 check(!matcher.matches(rule: named, connection: connection(host: "other.example.com", ip: "203.0.113.10")),
       "a host rule does not widen to every name sharing that address")
-let ipOnlyIP = rememberedThisHost(connection(host: "", ip: "203.0.113.10"), action: .allow)
+let ipOnlyIP = remembered(connection(host: "", ip: "203.0.113.10"), .thisHost, allow: true)!
 check(ipOnlyIP.remoteHost == nil && ipOnlyIP.remoteIP == "203.0.113.10",
       "a flow with an empty name still stores its address")
 
@@ -269,10 +257,6 @@ check(view.contains("ForEach(availableScopes)") && view.contains("alert.connecti
         && view.contains("alert.connection.rememberScopes(suffixes: suffixes)")
         && view.contains("scope: effectiveScope"),
       "the alert only offers and answers with the scopes the connection can have")
-check(remembered(numericFlow, .thisHost).map { $0.remoteHost == nil && $0.remoteIP == "203.0.113.10" && $0.scope == .ip } == true,
-      "the real This host answer for an address-only flow stores an address rule (#224)")
-check(remembered(namedLater, .thisHost).map { $0.remoteHost == "api.example.com" && $0.remoteIP == nil && $0.scope == .domain } == true,
-      "the real This host answer for a named flow stores the name (#224)")
 
 if failures > 0 {
     print("alert rule scope verification: FAILED (\(failures))")

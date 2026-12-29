@@ -2,25 +2,15 @@
 # Concurrency harness for the atomic DNS policy snapshot (issue #47).
 #
 # The harness is compiled from the real helper and shared sources, never from a
-# copy, so it exercises the shipping DNSProxy. Two harnesses exist:
+# copy, so it exercises the shipping DNSProxy. It asserts that every observed
+# policy is one complete publication: rules paired with their own prepared
+# order, a combined mode-plus-rules transition never seen half applied, and a
+# captured snapshot that stays constant while writers keep swapping.
 #
-#   snapshot (default)  asserts that every observed policy is one complete
-#                       publication: rules paired with their own prepared
-#                       order, a combined mode-plus-rules transition never seen
-#                       half applied, and a captured snapshot that stays
-#                       constant while writers keep swapping.
-#   legacy (--legacy)   drives only the property surface that existed before
-#                       the fix, so the same harness text can be compiled
-#                       against an older DNSProxy to show the race it had.
-#
-# Both are run without and with Thread Sanitizer.
+# It runs without and with Thread Sanitizer.
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
-HARNESS="snapshot"
-if [[ "${1:-}" == "--legacy" ]]; then
-  HARNESS="legacy"
-fi
 
 TMP="$(mktemp -d "${TMPDIR:-/tmp}/freesnitch-dns-policy.XXXXXX")"
 trap 'rm -rf "$TMP"' EXIT
@@ -28,8 +18,7 @@ trap 'rm -rf "$TMP"' EXIT
 SDK="$(xcrun --show-sdk-path)"
 TARGET="arm64-apple-macos13.0"
 
-write_snapshot_harness() {
-  cat > "$TMP/verify.swift" <<'SWIFT'
+cat > "$TMP/verify.swift" <<'SWIFT'
 import Foundation
 
 /// Every writer publishes a generation. The rules of generation g are tagged
@@ -231,145 +220,6 @@ struct DNSPolicySnapshotHarness {
     }
 }
 SWIFT
-}
-
-write_legacy_harness() {
-  cat > "$TMP/verify.swift" <<'SWIFT'
-import Foundation
-
-/// Uses only the DNS policy property surface that existed before issue #47,
-/// so the same source compiles against an older DNSProxy. Every published rule
-/// set is internally tagged with one generation and has one known length, and
-/// every blocklist is one known set, so an unsynchronised read shows up as a
-/// mixed or short collection here even without Thread Sanitizer.
-enum Generated {
-    static func rules(for generation: Int) -> [Rule] {
-        let count = 3 + (generation % 7)
-        return (0..<count).map { index in
-            Rule(remoteHost: "gen\(generation)-\(index).example",
-                 action: .allow,
-                 scope: .domain,
-                 priority: 100 + index,
-                 enabled: index % 3 != 0)
-        }
-    }
-
-    static func generation(ofHost host: String?) -> Int? {
-        guard let host, host.hasPrefix("gen") else { return nil }
-        let body = host.dropFirst(3)
-        guard let dash = body.firstIndex(of: "-") else { return nil }
-        return Int(body[body.startIndex..<dash])
-    }
-
-    static func blocklist(for generation: Int) -> Set<String> {
-        let count = 2 + (generation % 5)
-        return Set((0..<count).map { "bl\(generation)-\($0).example" })
-    }
-
-    static func generation(ofBlocklistEntry entry: String) -> Int? {
-        guard entry.hasPrefix("bl") else { return nil }
-        let body = entry.dropFirst(2)
-        guard let dash = body.firstIndex(of: "-") else { return nil }
-        return Int(body[body.startIndex..<dash])
-    }
-
-    static let resolvers = [
-        "https://one.example/dns-query",
-        "https://two.example/dns-query",
-        "https://three.example/dns-query"
-    ]
-}
-
-final class Failures: @unchecked Sendable {
-    private let lock = NSLock()
-    private var messages: [String] = []
-
-    func record(_ message: String) {
-        lock.lock()
-        if messages.count < 20 { messages.append(message) }
-        lock.unlock()
-    }
-
-    var all: [String] {
-        lock.lock()
-        defer { lock.unlock() }
-        return messages
-    }
-}
-
-@main
-struct DNSPolicyLegacyHarness {
-    static func main() {
-        let proxy = DNSProxy()
-        let failures = Failures()
-        proxy.rules = Generated.rules(for: 0)
-        proxy.blocklist = Generated.blocklist(for: 0)
-        proxy.dohURL = Generated.resolvers[0]
-
-        let iterations = 4000
-        let group = DispatchGroup()
-
-        for writer in 0..<4 {
-            DispatchQueue(label: "harness.writer.\(writer)").async(group: group) {
-                for i in 0..<iterations { proxy.rules = Generated.rules(for: i + writer) }
-            }
-        }
-        DispatchQueue(label: "harness.writer.blocklist").async(group: group) {
-            for i in 0..<iterations { proxy.blocklist = Generated.blocklist(for: i) }
-        }
-        DispatchQueue(label: "harness.writer.resolver").async(group: group) {
-            for i in 0..<iterations {
-                proxy.dohURL = Generated.resolvers[i % Generated.resolvers.count]
-            }
-        }
-
-        for reader in 0..<6 {
-            DispatchQueue(label: "harness.reader.\(reader)").async(group: group) {
-                for _ in 0..<iterations {
-                    let rules = proxy.rules
-                    if let first = rules.first,
-                       let generation = Generated.generation(ofHost: first.remoteHost) {
-                        for rule in rules where Generated.generation(ofHost: rule.remoteHost) != generation {
-                            failures.record("rule array mixes generations")
-                            break
-                        }
-                        if rules.count != Generated.rules(for: generation).count {
-                            failures.record("rule array of generation \(generation) has \(rules.count) rules, expected \(Generated.rules(for: generation).count)")
-                        }
-                    } else if !rules.isEmpty {
-                        failures.record("rule array holds an untagged rule")
-                    }
-                    let blocklist = proxy.blocklist
-                    if let entry = blocklist.first,
-                       let generation = Generated.generation(ofBlocklistEntry: entry) {
-                        if blocklist != Generated.blocklist(for: generation) {
-                            failures.record("blocklist mixes generations around \(generation)")
-                        }
-                    } else if !blocklist.isEmpty {
-                        failures.record("blocklist holds an untagged entry")
-                    }
-                    if !Generated.resolvers.contains(proxy.dohURL) {
-                        failures.record("resolver is not a published value")
-                    }
-                }
-            }
-        }
-
-        group.wait()
-
-        let problems = failures.all
-        guard problems.isEmpty else {
-            for problem in problems {
-                FileHandle.standardError.write(Data(("dns policy legacy harness: FAIL: " + problem + "\n").utf8))
-            }
-            exit(1)
-        }
-        print("dns policy legacy harness: \(iterations) iterations, 6 readers, 6 writers")
-        print("dns policy legacy harness: PASS")
-    }
-}
-SWIFT
-}
 
 build_and_run() {
   local label="$1"
@@ -386,13 +236,7 @@ build_and_run() {
   printf 'dns policy harness (%s): clean\n' "$label"
 }
 
-if [[ "$HARNESS" == "legacy" ]]; then
-  write_legacy_harness
-else
-  write_snapshot_harness
-fi
+build_and_run snapshot
+build_and_run snapshot-tsan -sanitize=thread
 
-build_and_run "$HARNESS"
-build_and_run "$HARNESS-tsan" -sanitize=thread
-
-printf 'dns policy snapshot verification (%s): PASS\n' "$HARNESS"
+printf 'dns policy snapshot verification: PASS\n'

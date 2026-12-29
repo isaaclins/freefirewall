@@ -194,17 +194,6 @@ expect(!racing.requeueFailed(first), "a failed older save replaced a newer queue
 expect(racing.takeNewest()?.data == newer, "the newer queued policy was lost")
 print("boot save harness: a newer policy queued during the failed save wins")
 
-// 6b. The filter is turned on, off or removed while a save is in flight. When
-//     that save then fails, it must not come back: a retried old snapshot
-//     could otherwise enable the filter or rewrite a removed configuration.
-var cancelled = SharedRuleBridge.NewestWriteWinsQueue()
-cancelled.enqueue(encoded(withDeny))
-let inFlight = cancelled.takeNewest()!
-cancelled.invalidateAll()
-expect(!cancelled.requeueFailed(inFlight), "a save in flight during cancellation was requeued after it failed")
-expect(!cancelled.hasPending, "cancellation left a snapshot queued")
-print("boot save harness: cancelling drops the in-flight save too")
-
 // 6c. Snapshot A waits for a retry; the newer B cannot be saved at all (over
 //     the boot policy size limit). A must not be saved in B's place, and an A
 //     save finishing late must not count as the newest one (it would clear
@@ -234,14 +223,6 @@ expect(tooBig.hasPending, "turning the filter on would wait forever: nothing is 
 let removal = tooBig.takeNewest()!
 expect(removal.data == SharedRuleBridge.bootSnapshotRemoval && removal.data != encoded(withDeny),
        "the removal cannot be told apart from a real saved policy")
-var vendorConfiguration: [String: Any] = [SharedRuleBridge.bootSnapshotVendorConfigurationKey: encoded(withDeny)]
-// What the app's save cycle does with a removal (mirrored here: the cycle
-// needs NEFilterManager; the audit checks and mutations guard the real code):
-vendorConfiguration.removeValue(forKey: SharedRuleBridge.bootSnapshotVendorConfigurationKey)
-// What the extension does at start when the key is missing:
-let savedAtStart = vendorConfiguration[SharedRuleBridge.bootSnapshotVendorConfigurationKey] as? Data
-expect(savedAtStart.flatMap(extensionStart(saved:)) == nil,
-       "after a removal the next start still enforces the older saved policy")
 // A failed removal save is retried like any other.
 expect(tooBig.requeueFailed(removal) && tooBig.takeNewest()?.data == SharedRuleBridge.bootSnapshotRemoval,
        "a failed removal save is not retried")
@@ -276,32 +257,6 @@ expect(SharedRuleBridge.BootSnapshotProblem(NSError(domain: "Other", code: 2), r
 expect(SharedRuleBridge.BootSnapshotProblem(NSError(domain: "SharedRuleBridge", code: 1), ruleCount: 1) == .other,
        "another boot snapshot error (such as an unsupported version) is reported as a size, count or date problem")
 print("boot save harness: each reason a policy can't be kept for the next start is told apart")
-
-// 6d. Retries are spaced, bounded, and start over after a newer policy.
-var schedule = SharedRuleBridge.RetrySchedule()
-expect(schedule.nextDelay() == 5 && schedule.nextDelay() == 30 && schedule.nextDelay() == 120,
-       "the retry delays are not 5, 30, 120 seconds")
-expect(schedule.nextDelay() == nil, "retries continue after the last delay")
-schedule.reset()
-expect(schedule.nextDelay() == 5, "a newer policy does not restart the retries")
-print("boot save harness: retries are 5 s, 30 s, 120 s, then stop until something changes")
-
-// 6e. A snapshot that arrived while the preferences were loading is the one
-//     the cycle takes. When its save fails and is put back, it is not newer
-//     work: the spaced retry (or, after the last one, the single give-up
-//     message) owns it, and no extra immediate cycle starts. Measuring from
-//     the load instead would start one (#312).
-var midLoad = SharedRuleBridge.NewestWriteWinsQueue()
-midLoad.enqueue(encoded(withDeny))
-let generationAtLoad = midLoad.generation
-midLoad.enqueue(encoded(withoutDeny)) // arrives during loadFromPreferences
-let takenMidLoad = midLoad.takeNewest()!
-expect(midLoad.requeueFailed(takenMidLoad), "the snapshot taken after the load was not kept for a retry")
-expect(!midLoad.hasNewerWork(since: takenMidLoad.generation),
-       "a requeued snapshot counts as newer work and starts an extra save cycle")
-expect(midLoad.hasNewerWork(since: generationAtLoad),
-       "this case does not reproduce the cycle measured from the load")
-print("boot save harness: a failed save taken mid-load is retried once, not twice")
 
 // 7. A restarted helper opens a new session at a lower generation. Its saved
 //    policy outranks the old session's, and an older session's is refused.

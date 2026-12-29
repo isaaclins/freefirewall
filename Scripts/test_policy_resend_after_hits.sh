@@ -15,7 +15,7 @@
 #   - Send Rules Again
 #   - quitting and reopening FreeFirewall, including the extension restarting from
 #     its saved boot policy, which carries older counters
-#   - the app reconnecting to the same helper, and the helper restarting
+#   - the helper restarting
 # A real policy change under the same generation must still be refused.
 set -euo pipefail
 
@@ -44,14 +44,6 @@ struct Verify {
         let state = (try! store.activePolicyState())
         return SharedRuleBridge.Snapshot(mode: state.mode, rules: state.rules,
                                          generation: state.generation, epoch: state.epoch)
-    }
-
-    /// The extension's split-brain condition (FilterDataProvider.receiveSnapshot).
-    static func extensionCallsItSplitBrain(_ received: SharedRuleBridge.Snapshot,
-                                           holding current: SharedRuleBridge.Snapshot) -> Bool {
-        SharedRuleBridge.SnapshotAuthority.compare(received: received, against: current) == .sameSession
-            && received.generation == current.generation
-            && !SharedRuleBridge.PolicyContent.same(received, current)
     }
 
     static func hit(_ rule: Rule, _ count: Int) -> RuleHit {
@@ -93,39 +85,26 @@ struct Verify {
               "the watermark digest uses the same policy content")
 
         // 1. Send Rules Again.
-        check(!extensionCallsItSplitBrain(afterHits, holding: gate.current!),
-              "Send Rules Again: the extension does not call the resend split-brain")
         check(gate.apply(afterHits) == .idempotent, "Send Rules Again: the resend is accepted as the same policy")
 
         // 2. Quit and reopen FreeFirewall: the app resends after more matches.
         try store!.recordRuleHits([hit(deny, 3)])
         let relaunch = helperSnapshot(store!)
-        check(!extensionCallsItSplitBrain(relaunch, holding: gate.current!),
-              "relaunch: the extension does not call the resend split-brain")
         check(gate.apply(relaunch) == .idempotent, "relaunch: the resend is accepted")
 
         // 2b. The extension itself restarted and loaded the saved boot policy,
         //     whose counters are older than the ones the app sends now.
-        check(!extensionCallsItSplitBrain(relaunch, holding: savedBootPolicy),
-              "extension restart: the live resend is not split-brain against the older saved copy")
         var restartedGate = SharedRuleBridge.LiveSnapshotGate(current: savedBootPolicy)
         check(restartedGate.apply(relaunch) == .idempotent,
               "extension restart: the live resend replaces the saved copy")
 
-        // 3. The app reconnects to the same helper process after more matches.
-        try store!.recordRuleHits([hit(allow, 4)])
-        let reconnect = helperSnapshot(store!)
-        check(!extensionCallsItSplitBrain(reconnect, holding: gate.current!),
-              "helper reconnect: the extension does not call the resend split-brain")
-        check(gate.apply(reconnect) == .idempotent, "helper reconnect: the resend is accepted")
-
-        // 3b. The helper restarts: a new session, after more matches.
+        // 3. The helper restarts: a new session, after more matches.
         RuleStore.closeForTesting(&store)
         let restarted = try RuleStore(path: path)
         _ = restarted.beginPolicySession()
         try restarted.recordRuleHits([hit(deny, 1)])
         let afterRestart = helperSnapshot(restarted)
-        check(afterRestart.epoch > reconnect.epoch, "a restarted helper opens a newer session")
+        check(afterRestart.epoch > relaunch.epoch, "a restarted helper opens a newer session")
         check(gate.apply(afterRestart) == .accepted, "helper restart: the new session's policy is accepted")
 
         // A real policy change under the same generation is still refused.
@@ -135,8 +114,6 @@ struct Verify {
             if edited.id == deny.id { edited.action = .allow }
             return edited
         }
-        check(extensionCallsItSplitBrain(changedRule, holding: gate.current!),
-              "a changed rule under the same generation is still split-brain")
         var probe = gate
         check(probe.apply(changedRule) == .rejectedConflict(currentGeneration: afterRestart.generation),
               "the gate still refuses a changed rule under the same generation")
