@@ -56,6 +56,11 @@ func check(_ ok: Bool, _ what: String) {
         check(names() == ["example.org"], "a wildcard on a whole top-level domain comes off too")
         _ = try store.addBlocklistEntries(id: wild.id, domains: [" *.Example.org. "])
         check(names() == ["example.org", "*.example.org"], "a typed wildcard is kept as one")
+        // What the remove dialog promises (#911).
+        _ = try store.removeBlocklistEntries(id: wild.id, domains: ["example.org"])
+        check(!(try store.blocklistEdits(id: wild.id).applied(to: source).contains("example.org")), "a removed name stays off when the list refreshes")
+        _ = try store.addBlocklistEntries(id: wild.id, domains: ["example.org"])
+        check(try store.blocklistEdits(id: wild.id).applied(to: source).contains("example.org"), "adding the name again brings it back")
         for bad in ["*", "*.", "*.*.example", "ads*.example", "*ads.example", "*.localhost", "zip"] {
             check(BlocklistDomain.normalise(bad) == nil, "\(bad) is refused")
         }
@@ -89,3 +94,10 @@ SWIFT
 xcrun swiftc -sdk "$(xcrun --show-sdk-path)" -target "$(uname -m)-apple-macos13.0" -parse-as-library -o "$TMP/run" \
   "$ROOT"/Sources/Shared/*.swift "$ROOT"/Sources/GUI/Views/BlocklistEntryPaging.swift "$TMP/verify.swift"
 "$TMP/run" "$TMP/rules.db"
+
+# The dialog has to say what the checks above show, in every language (#911).
+MESSAGE="The name is taken off this list for every profile that uses it. It stays off when the list refreshes, until you add it again."
+grep -qF "Text(\"$MESSAGE\")" "$ROOT/Sources/GUI/Views/BlocklistEntriesView.swift" \
+  && grep -qF "\"$MESSAGE\" : {" "$ROOT/Resources/Localizable.xcstrings" \
+  || { echo "entry removal: FAIL: the remove dialog says the name stays off after a refresh"; exit 1; }
+echo "entry removal: PASS: the remove dialog says the name stays off after a refresh"

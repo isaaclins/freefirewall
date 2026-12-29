@@ -12638,12 +12638,12 @@
         }
       }
     },
-    "The name is taken off this list for every profile that uses it. Refreshing the list from its source puts it back." : {
+    "The name is taken off this list for every profile that uses it. It stays off when the list refreshes, until you add it again." : {
       "localizations" : {
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Имя удаляется из этого списка во всех профилях, которые его используют. После обновления списка из источника оно вернётся."
+            "value" : "Имя удаляется из этого списка во всех профилях, которые его используют. Оно не вернётся при обновлении списка, пока вы не добавите его снова."
           }
         }
       }

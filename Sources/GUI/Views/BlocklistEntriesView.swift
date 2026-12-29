@@ -119,7 +119,7 @@ struct BlocklistEntriesView: View {
                 }
                 Button("Cancel", role: .cancel) { pendingEntryRemoval = nil }
             } message: {
-                Text("The name is taken off this list for every profile that uses it. Refreshing the list from its source puts it back.")
+                Text("The name is taken off this list for every profile that uses it. It stays off when the list refreshes, until you add it again.")
             }
             .contextMenu(forSelectionType: String.self) { ids in
                 if let entry = ids.first {
