@@ -226,10 +226,8 @@ public struct IPv6Value: Comparable, Hashable, Sendable {
 /// prefix bounds only as a local guard, so that no mask can ever be built from
 /// an unbounded value even if a caller forgets the validator.
 public enum IPBlocklistAddress {
-    /// A parsed destination carried into the verdict path. Once this value is
-    /// made, membership checks below touch only integers and contiguous arrays.
-    /// The extension can create one alongside its existing flow destination
-    /// parsing and reuse it for every address-feed check.
+    /// A parsed address. Membership checks on it touch only integers and
+    /// contiguous arrays.
     public struct Value: Sendable, Equatable {
         public let ipv4: UInt32?
         public let ipv6: IPv6Value?
