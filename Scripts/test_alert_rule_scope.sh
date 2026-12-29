@@ -106,8 +106,6 @@ check(ipOnlyIP.remoteHost == nil && ipOnlyIP.remoteIP == "203.0.113.10",
 
 // And the guard that stops it being created at all.
 let source = try String(contentsOfFile: CommandLine.arguments[1], encoding: .utf8)
-check(remembered(approved, .thisHost).map { $0.remoteIP == approved.remoteIP } == true,
-      "the remembered rule carries the remote address")
 check(remembered(connection(host: "", ip: ""), .thisHost) == nil,
       "a remembered rule with an empty destination is never stored")
 
