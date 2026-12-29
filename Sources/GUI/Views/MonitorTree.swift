@@ -388,6 +388,14 @@ extension InsightsProposedRule {
     var appInlineName: String { isWebContent ? WebContentProcess.inlineName : appDisplayName }
 }
 
+/// No Name records only process names, without paths. Use the name-only
+/// match for display, leaving the recorded sample intact (#961).
+extension InsightsUnresolvedDestination {
+    var appInlineNames: [String] {
+        appNames.map { WebContentProcess.matches(processName: $0, path: nil) ? WebContentProcess.inlineName : $0 }
+    }
+}
+
 /// What an Insights app row calls its app (#958). `displayName` is also the
 /// process name a rule from the row saves, so it is never changed for display.
 /// Decided like a rule, so the row and the rule read the same.

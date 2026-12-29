@@ -669,7 +669,8 @@ struct InsightsView: View {
                                         .font(.caption).foregroundStyle(.secondary).monospacedDigit()
                                 }
                                 Text(Self.reachedBy(entry))
-                                    .font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                    .font(.caption).foregroundStyle(.secondary)
+                                    .lineLimit(entry.appInlineNames == entry.appNames ? 1 : 2)
                             }
                             .padding(.vertical, 2)
                             .tag(entry.id)
@@ -814,7 +815,7 @@ struct InsightsView: View {
         guard !entry.appNames.isEmpty else {
             return String(localized: "Reached by \(entry.appCount) apps")
         }
-        let named = entry.appNames.joined(separator: ", ")
+        let named = entry.appInlineNames.joined(separator: ", ")
         let remaining = entry.appCount - entry.appNames.count
         guard remaining > 0 else { return String(localized: "Reached by \(named)") }
         return String(localized: "Reached by \(named) and \(remaining) more")
