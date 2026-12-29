@@ -1727,6 +1727,7 @@ final class InsightsViewModel: ObservableObject {
                                             otherAppCount: destination.otherAppCount,
                                             lastSeen: destination.lastSeen)
         guard !isCoveredByExistingRule(proposal) else {
+            ruleAddedMessage = nil
             acceptMessage = String(localized: "A rule already covers \(proposal.destinationLabel) for \(proposal.appInlineName).")
             return
         }
@@ -1754,6 +1755,7 @@ final class InsightsViewModel: ObservableObject {
 
     func proposeRule(for proposal: InsightsProposedRule) {
         guard !isCoveredByExistingRule(proposal) else {
+            ruleAddedMessage = nil
             acceptMessage = String(localized: "A rule already covers \(proposal.destinationLabel) for \(proposal.appInlineName).")
             return
         }

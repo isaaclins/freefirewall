@@ -10,6 +10,8 @@
 #     is enough to show them
 #   - the Suggestions tab doesn't draw it a second time
 #   - a reload clears it like the other notices
+#   - New Rule and Suggest a Rule each clear the other's message, so two green
+#     cards never pile up
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -28,8 +30,9 @@ member() {
 notices="$(member 'private var notices: some View')"
 suggestions="$(member 'private var proposalsSection: some View')"
 reload="$(member 'func reload() {')"
-[ -n "$notices" ] && [ -n "$suggestions" ] && [ -n "$reload" ] \
-  || fail "could not find notices, proposalsSection or reload() in InsightsView.swift"
+editor="$(member 'private func openRuleEditor(')"
+[ -n "$notices" ] && [ -n "$suggestions" ] && [ -n "$reload" ] && [ -n "$editor" ] \
+  || fail "could not find notices, proposalsSection, reload() or openRuleEditor() in InsightsView.swift"
 
 if grep -q 'model\.acceptMessage != nil' <<<"$notices" \
   && grep -A1 '= model\.acceptMessage {' <<<"$notices" | grep -q 'NoticeCard('; then
@@ -48,6 +51,20 @@ if grep -q 'acceptMessage = nil' <<<"$reload"; then
   pass "a reload clears the message"
 else
   fail "a reload leaves the message on the page"
+fi
+
+if grep -q 'acceptMessage = nil' <<<"$editor"; then
+  pass "New Rule clears the message"
+else
+  fail "New Rule leaves the message next to its own"
+fi
+
+covered="$(grep -c 'acceptMessage = String(localized: "A rule already covers' "$VIEW" || true)"
+cleared="$(grep -B1 'acceptMessage = String(localized: "A rule already covers' "$VIEW" | grep -c 'ruleAddedMessage = nil' || true)"
+if [ "$covered" -gt 0 ] && [ "$covered" = "$cleared" ]; then
+  pass "Suggest a Rule clears New Rule's message"
+else
+  fail "Suggest a Rule leaves New Rule's message next to its own"
 fi
 
 if [ "$failures" -ne 0 ]; then
