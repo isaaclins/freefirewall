@@ -9921,7 +9921,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Подключались: %@"
+            "value" : "Подключения от %@"
           }
         }
       }
@@ -9931,7 +9931,7 @@
         "ru" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Подключались: %@ и ещё %lld"
+            "value" : "Подключения от %@ и ещё %lld"
           }
         }
       }
