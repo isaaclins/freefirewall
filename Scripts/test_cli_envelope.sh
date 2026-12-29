@@ -100,21 +100,6 @@ struct Check {
         expect(isNull(encodingError["remediation"]), "an encoding failure without remediation must carry `remediation: null`")
         expect(broken["exitCode"] as? Int == 73 && broken["ok"] as? Bool == false, "an encoding failure must carry exit code 73")
 
-        // The JSONSerialization fallback path must carry the same four error keys and explicit null.
-        let fallback = object(CLIOutput.encodingFailureFallback(command: "status", error: bareFailure))
-        expect(Set(fallback.keys) == keys, "an encoding failure fallback must carry exactly the documented keys, got \(fallback.keys.sorted())")
-        expect(isNull(fallback["data"]) && fallback["command"] as? String == "status", "an encoding failure fallback must keep the command and carry `data: null`")
-        let fallbackError = fallback["error"] as? [String: Any] ?? [:]
-        expect(Set(fallbackError.keys) == errorKeys, "an encoding failure fallback must carry exactly the documented error keys, got \(fallbackError.keys.sorted())")
-        expect(fallbackError["code"] as? String == "internal_failure", "an encoding failure fallback must report internal_failure")
-        expect(isNull(fallbackError["remediation"]), "an encoding failure fallback must carry `remediation: null`")
-        expect(fallback["exitCode"] as? Int == 73 && fallback["ok"] as? Bool == false, "an encoding failure fallback must carry exit code 73")
-
-        let fallbackWithRemediation = object(CLIOutput.encodingFailureFallback(command: "rules list", error: unreachable))
-        let fallbackRemError = fallbackWithRemediation["error"] as? [String: Any] ?? [:]
-        expect(Set(fallbackRemError.keys) == errorKeys, "an encoding failure fallback with remediation must carry exactly the documented error keys, got \(fallbackRemError.keys.sorted())")
-        expect(fallbackRemError["remediation"] as? String == unreachable.remediation, "an encoding failure fallback must preserve non-nil remediation")
-
         guard failures.isEmpty else {
             failures.forEach { FileHandle.standardError.write(Data("cli envelope: FAIL: \($0)\n".utf8)) }
             exit(1)

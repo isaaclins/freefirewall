@@ -73,13 +73,6 @@ public struct ProfileSnapshot: Codable, Sendable {
         self.pendingNetworkSwitch = pendingNetworkSwitch
         self.gatewayReadProblem = gatewayReadProblem
     }
-
-    /// True when the current network is already bound to the active profile,
-    /// which is what the "use this here" control reflects.
-    public var currentNetworkIsBoundToActiveProfile: Bool {
-        guard let mac = currentGatewayMAC else { return false }
-        return bindings.contains { $0.gatewayMAC == mac && $0.profileName == activeProfile }
-    }
 }
 
 public enum ProfileTransportBoundary {

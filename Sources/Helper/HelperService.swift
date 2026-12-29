@@ -51,22 +51,6 @@ final class DNSAskCoordinator: @unchecked Sendable {
     /// is the same hang it is supposed to break.
     private let askTimeoutQueue = DispatchQueue(label: "io.isaaclins.freesnitch.dns-ask-timeout", qos: .utility)
 
-    /// Number of waiters currently parked. Test seam and diagnostics.
-    var outstandingWaiters: Int {
-        askLock.lock()
-        let count = waiterCount
-        askLock.unlock()
-        return count
-    }
-
-    /// Number of distinct domains currently parked.
-    var outstandingDomains: Int {
-        askLock.lock()
-        let count = pendingAsks.count
-        askLock.unlock()
-        return count
-    }
-
     /// Runs one complete ask.
     ///
     /// `sendAlert` hands the question to the connected clients and returns how
@@ -1373,8 +1357,7 @@ final class HelperService: NSObject, HelperProtocol, @unchecked Sendable {
     /// the report is told, not the preference (#22, #209).
     private func currentIPFeedsReport() -> IPFeedsReport {
         blocklists.ipFeedsReport(enforcementEnabled: pf.isLoaded,
-                                 addressTableRefused: pf.isIPBlocklistRefused,
-                                 resolverAddresses: configuredResolverAddresses())
+                                 addressTableRefused: pf.isIPBlocklistRefused)
     }
 
     func listIPFeeds(reply: @escaping (Data, String?) -> Void) {

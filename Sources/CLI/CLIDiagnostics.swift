@@ -173,13 +173,6 @@ enum FilterPreferencesProbe {
 }
 
 enum PFProbe {
-    static let anchor = PFReport(anchor: PFManagerName.anchor,
-                                 path: PFManagerName.path,
-                                 installed: "unknown",
-                                 valid: "unknown",
-                                 helperLoaded: nil,
-                                 message: nil)
-
     static func read(helperStatus: HelperStatus?) -> PFReport {
         let path = PFManagerName.path
         let exists = FileManager.default.fileExists(atPath: path)
