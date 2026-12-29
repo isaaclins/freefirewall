@@ -183,6 +183,11 @@ enum CLIHelp {
                                    \(Int(PendingAlertLimits.minRememberDuration))s up to \(Int(PendingAlertLimits.maxRememberDuration / 86400))d.
       --temporary                  Shorthand for --remember \(PendingAlertDuration.describe(PendingAlertLimits.temporaryRememberDuration)).
 
+    A remembered --allow --scope process rule normally uses priority 99, one
+    step below the default of 100. Existing denies at 100 still win, but
+    existing denies at 99 or lower lose. If an ask rule prompted the alert, the
+    answer uses 100 and wins over older denies at that priority.
+
     Without --remember or --temporary only this flow is answered and no rule is
     stored, which is the alert panel with "Remember this decision" unchecked.
 

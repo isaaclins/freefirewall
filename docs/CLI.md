@@ -444,6 +444,10 @@ freefirewall alerts answer <ID> --allow|--deny [--scope process|domain|ip|port|d
 - `--scope` chooses what a remembered decision applies to and requires
   `--remember` or `--temporary`. Without it, the scope is `domain` when a host
   name is known and `ip` otherwise, which is what the alert panel does.
+- A remembered `--allow --scope process` answer normally uses priority 99, one
+  step below the default of 100, so existing denies at 100 still win and
+  existing denies at 99 or lower lose. If an ask rule prompted the alert, the
+  answer uses 100 and wins over older denies at that priority.
 - `--scope domain:<name>` covers that name and every name under it, like the
   alert panel's "cdn.example.com and subdomains", and saves the same
   `*.<name>` rule. The name has to be one of the alert's domain levels, which
