@@ -34,8 +34,8 @@ editor="$(member 'private func openRuleEditor(')"
 [ -n "$notices" ] && [ -n "$suggestions" ] && [ -n "$reload" ] && [ -n "$editor" ] \
   || fail "could not find notices, proposalsSection, reload() or openRuleEditor() in InsightsView.swift"
 
-if grep -q 'model\.acceptMessage != nil' <<<"$notices" \
-  && grep -A1 '= model\.acceptMessage {' <<<"$notices" | grep -q 'NoticeCard('; then
+card="$(grep -A1 '= model\.acceptMessage {' <<<"$notices" || true)"
+if grep -q 'model\.acceptMessage != nil' <<<"$notices" && grep -q 'NoticeCard(' <<<"$card"; then
   pass "the notice cards on every tab show the message"
 else
   fail "the notice cards leave the message out, so only one tab can show it"
