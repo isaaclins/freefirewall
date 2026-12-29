@@ -378,6 +378,16 @@ enum WebContentProcess {
     }
 }
 
+/// What a suggestion calls its app on screen (#895). `appDisplayName` is also
+/// the process name of the rule it saves, so it is never changed for display.
+/// Decided like a rule, so the suggestion and the rule read the same.
+extension InsightsProposedRule {
+    private var isWebContent: Bool { WebContentProcess.matchesRule(processName: appDisplayName, path: processPath) }
+    var appTitle: String { isWebContent ? WebContentProcess.title : appDisplayName }
+    /// The same name inside a sentence.
+    var appInlineName: String { isWebContent ? WebContentProcess.inlineName : appDisplayName }
+}
+
 /// How a process that does an app's networking for it is shown (#169).
 ///
 /// Browsers and many other apps connect from helper processes: Chromium

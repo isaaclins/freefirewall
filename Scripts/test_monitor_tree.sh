@@ -704,6 +704,21 @@ check(!WebContentProcess.matchesRule(processName: "com.apple.WebKit.Networking",
 check(!WebContentProcess.matchesRule(processName: "com.apple.WebKit.Networking", path: ""),
       "a connection without a path is not shown as web content")
 equal(MonitorAppPresentation.webContentTitle, WebContentProcess.title, "the Monitor uses the same title as the alert")
+// #895: a suggestion for the shared process is named the same way, and the
+// rule it becomes still carries the process's own name.
+func suggestion(for name: String, path: String?) -> InsightsProposedRule {
+    InsightsProposedRule(appIdentity: path ?? name, appDisplayName: name, processBundleId: nil, processPath: path,
+                         domain: "example.com", remoteIP: nil, connectionCount: 3, otherAppCount: 0, lastSeen: nil)
+}
+let webSuggestion = suggestion(for: "com.apple.WebKit.Networking", path: webKitPath)
+equal(webSuggestion.appTitle, WebContentProcess.title, "a suggestion for the shared WebKit process is titled as web content")
+equal(webSuggestion.appInlineName, WebContentProcess.inlineName, "and is named as web content inside a sentence")
+equal(webSuggestion.rule().processName, "com.apple.WebKit.Networking", "and the rule it saves keeps the process name")
+equal(webSuggestion.rule().processPath, webKitPath, "and the process path")
+let mailSuggestion = suggestion(for: "Mail", path: "/System/Applications/Mail.app/Contents/MacOS/Mail")
+equal([mailSuggestion.appTitle, mailSuggestion.appInlineName], ["Mail", "Mail"], "a suggestion for another app keeps the app's name")
+equal(suggestion(for: "com.apple.WebKit.Networking", path: nil).appTitle, "com.apple.WebKit.Networking",
+      "a suggestion with no path is named like the rule it would save")
 check(MonitorAppPresentation.of(processName: "Simulator",
                                 path: "/Applications/Xcode.app/Contents/Developer/Applications/Simulator.app/Contents/MacOS/Simulator") == nil,
       "a full app shipped inside another keeps its own title")

@@ -964,7 +964,7 @@ struct InsightsView: View {
 
     private func proposalText(_ proposal: InsightsProposedRule) -> some View {
         VStack(alignment: .leading, spacing: 2) {
-            Text("\(proposal.appDisplayName) may not reach \(proposal.destinationLabel)").font(.body)
+            Text("\(proposal.appTitle) may not reach \(proposal.destinationLabel)").font(.body)
             Text(Self.proposalDetails(proposal))
                 .font(.caption).foregroundStyle(.secondary)
         }
@@ -988,8 +988,8 @@ struct InsightsView: View {
                 // Accepting writes a rule through the helper, so it is
                 // disabled while nothing can answer, and says why (#98).
                 Button(proposal.requiresExplicitIPChoice
-                       ? "Block this address for \(proposal.appDisplayName) anyway"
-                       : "Block for \(proposal.appDisplayName)") {
+                       ? "Block this address for \(proposal.appInlineName) anyway"
+                       : "Block for \(proposal.appInlineName)") {
                     model.accept(proposal, widened: false)
                 }
                 .help(state.helperConnected
@@ -1726,7 +1726,7 @@ final class InsightsViewModel: ObservableObject {
                                             otherAppCount: destination.otherAppCount,
                                             lastSeen: destination.lastSeen)
         guard !isCoveredByExistingRule(proposal) else {
-            acceptMessage = String(localized: "A rule already covers \(proposal.destinationLabel) for \(proposal.appDisplayName).")
+            acceptMessage = String(localized: "A rule already covers \(proposal.destinationLabel) for \(proposal.appInlineName).")
             return
         }
         if !proposals.contains(where: { $0.id == proposal.id }) {
@@ -1753,7 +1753,7 @@ final class InsightsViewModel: ObservableObject {
 
     func proposeRule(for proposal: InsightsProposedRule) {
         guard !isCoveredByExistingRule(proposal) else {
-            acceptMessage = String(localized: "A rule already covers \(proposal.destinationLabel) for \(proposal.appDisplayName).")
+            acceptMessage = String(localized: "A rule already covers \(proposal.destinationLabel) for \(proposal.appInlineName).")
             return
         }
         if !proposals.contains(where: { $0.id == proposal.id }) { proposals.insert(proposal, at: 0) }
@@ -1815,7 +1815,7 @@ final class InsightsViewModel: ObservableObject {
             self.accepted.insert(proposal.id)
             self.acceptMessage = widened
                 ? String(localized: "Added a rule blocking \(proposal.destinationLabel) for every app.")
-                : String(localized: "Added a rule blocking \(proposal.destinationLabel) for \(proposal.appDisplayName).")
+                : String(localized: "Added a rule blocking \(proposal.destinationLabel) for \(proposal.appInlineName).")
             state.refreshRules()
         }
     }
