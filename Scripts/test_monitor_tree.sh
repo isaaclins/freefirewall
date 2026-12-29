@@ -715,6 +715,21 @@ equal(webSuggestion.appTitle, WebContentProcess.title, "a suggestion for the sha
 equal(webSuggestion.appInlineName, WebContentProcess.inlineName, "and is named as web content inside a sentence")
 equal(webSuggestion.rule().processName, "com.apple.WebKit.Networking", "and the rule it saves keeps the process name")
 equal(webSuggestion.rule().processPath, webKitPath, "and the process path")
+// #958: an Insights app row for the shared process is named the same way,
+// and the name a rule from it saves is unchanged.
+func insightsApp(for name: String, path: String?) -> InsightsAppSummary {
+    InsightsAppSummary(appIdentity: path ?? name, displayName: name, processBundleId: nil, processPath: path,
+                       destinationCount: 1, connectionCount: 3, bytesIn: 0, bytesOut: 0, lastSeen: nil)
+}
+let webInsightsApp = insightsApp(for: "com.apple.WebKit.Networking", path: webKitPath)
+equal(webInsightsApp.appTitle, WebContentProcess.title, "an Insights row for the shared WebKit process is titled as web content")
+equal(webInsightsApp.appInlineName, WebContentProcess.inlineName, "and is named as web content inside a sentence")
+equal(webInsightsApp.displayName, "com.apple.WebKit.Networking", "and the process name it saves is unchanged")
+equal(webInsightsApp.processPath, webKitPath, "and the process path")
+let mailInsightsApp = insightsApp(for: "Mail", path: "/System/Applications/Mail.app/Contents/MacOS/Mail")
+equal([mailInsightsApp.appTitle, mailInsightsApp.appInlineName], ["Mail", "Mail"], "an Insights row for another app keeps the app's name")
+equal(insightsApp(for: "com.apple.WebKit.Networking", path: nil).appTitle, "com.apple.WebKit.Networking",
+      "an Insights row with no path is named like the rule it would save")
 let mailSuggestion = suggestion(for: "Mail", path: "/System/Applications/Mail.app/Contents/MacOS/Mail")
 equal([mailSuggestion.appTitle, mailSuggestion.appInlineName], ["Mail", "Mail"], "a suggestion for another app keeps the app's name")
 equal(suggestion(for: "com.apple.WebKit.Networking", path: nil).appTitle, "com.apple.WebKit.Networking",

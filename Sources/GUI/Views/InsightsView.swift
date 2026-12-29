@@ -277,7 +277,7 @@ struct InsightsView: View {
 
             VStack(alignment: .leading, spacing: 0) {
                 if let app = model.selectedApp {
-                    sectionTitle(app.displayName,
+                    sectionTitle(app.appTitle,
                                  subtitle: String(localized: "\(app.destinationCount) destinations, \(app.connectionCount) connections"))
                     if model.destinations.isEmpty && !model.isLoading {
                         emptyState(String(localized: "No destinations recorded for this app in this range."))
@@ -347,7 +347,7 @@ struct InsightsView: View {
                     .accessibilityHidden(true)
             }
             VStack(alignment: .leading, spacing: 1) {
-                Text(app.displayName).font(.body).lineLimit(1)
+                Text(app.appTitle).font(.body).lineLimit(1)
                 // One short line. Every count is on the tooltip, and the
                 // totals head the list on the right (#874).
                 HStack(spacing: 6) {
@@ -743,10 +743,10 @@ struct InsightsView: View {
             .contextMenu(forSelectionType: InsightsAppSummary.ID.self) { ids in
                 if let id = ids.first, let app = model.reachingApps.first(where: { $0.id == id }) {
                     if let entry {
-                        Button("New Rule for \(app.displayName)\u{2026}") {
+                        Button("New Rule for \(app.appInlineName)\u{2026}") {
                             newRule(app: app, domain: nil, ip: entry.remoteIP)
                         }
-                        Button("Suggest a Rule for \(app.displayName)\u{2026}") {
+                        Button("Suggest a Rule for \(app.appInlineName)\u{2026}") {
                             model.proposeRule(forUnresolved: entry, app: app)
                         }
                         Divider()
@@ -790,7 +790,7 @@ struct InsightsView: View {
             }
             VStack(alignment: .leading, spacing: 2) {
                 HStack(spacing: 8) {
-                    Text(app.displayName).font(.body).lineLimit(1)
+                    Text(app.appTitle).font(.body).lineLimit(1)
                     Spacer()
                     Text(app.connectionCount == 1 ? "1 connection"
                          : "\(PSFormat.compactCount(app.connectionCount)) connections")
