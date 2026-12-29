@@ -300,10 +300,10 @@ public final class IPGeoCache: @unchecked Sendable {
         let staging = indexURL.appendingPathExtension("building")
         try? fileManager.removeItem(at: staging)
         do {
-            _ = try Self.buildIndex(ipv4CSV: downloaded[0],
-                                    ipv6CSV: downloaded[1],
-                                    countriesCSV: downloaded[2],
-                                    to: staging)
+            try Self.buildIndex(ipv4CSV: downloaded[0],
+                                ipv6CSV: downloaded[1],
+                                countriesCSV: downloaded[2],
+                                to: staging)
             // Prove the file we are about to install actually opens before the
             // working one is replaced.
             let candidate = try GeoIndex(contentsOf: staging)
@@ -1384,17 +1384,6 @@ final class GeoPlaceTable {
 // MARK: - Index building
 
 extension IPGeoCache {
-    public struct BuildStats: Sendable {
-        public let ipv4RangeCount: Int
-        public let ipv6RangeCount: Int
-        public let placeCount: Int
-        public let countryCount: Int
-        public let nameBytes: Int
-        public let indexBytes: Int
-        public let decompressedBytes: Int
-        public let seconds: TimeInterval
-    }
-
     static func countryKey(_ bytes: UnsafeBufferPointer<UInt8>) -> UInt16? {
         guard bytes.count == 2 else { return nil }
         func upper(_ byte: UInt8) -> UInt8 {
@@ -1458,15 +1447,13 @@ extension IPGeoCache {
 
     /// Converts the two city CSVs into the binary index. Streams both files, so
     /// peak memory is the place table rather than the database.
-    static func buildIndex(ipv4CSV: URL, ipv6CSV: URL, countriesCSV: URL, to output: URL) throws -> BuildStats {
-        let started = Date()
+    static func buildIndex(ipv4CSV: URL, ipv6CSV: URL, countriesCSV: URL, to output: URL) throws {
         var (countryRecords, names, indexByCode) = try parseCountryTable(at: countriesCSV)
         let places = GeoPlaceTable(names: names)
         let writer = try GeoIndexWriter(url: output)
         try writer.appendPadding(to: GeoIndexFormat.headerBytes)
 
         let row = GeoCSVRow()
-        var decompressedBytes = 0
 
         /// Resolves the country column, adding a code-only record when the
         /// canonical country table does not know the code. The country code is
@@ -1526,7 +1513,6 @@ extension IPGeoCache {
             v4Count += 1
         }
         guard v4Count > 0 else { throw GeoError("the IPv4 city database is empty") }
-        decompressedBytes += v4Reader.outputBytes
 
         // IPv6 ranges, same shape, 128-bit keys.
         var v6Count = 0
@@ -1559,7 +1545,6 @@ extension IPGeoCache {
             v6Count += 1
         }
         guard v6Count > 0 else { throw GeoError("the IPv6 city database is empty") }
-        decompressedBytes += v6Reader.outputBytes
 
         let layout = GeoIndexFormat.Layout(v4Count: v4Count, v6Count: v6Count,
                                            placeCount: places.records.count,
@@ -1583,15 +1568,6 @@ extension IPGeoCache {
         header.totalBytes = UInt64(layout.totalBytes)
         header.builtAt = Date().timeIntervalSince1970
         try writer.finish(header: header)
-
-        return BuildStats(ipv4RangeCount: v4Count,
-                          ipv6RangeCount: v6Count,
-                          placeCount: places.records.count,
-                          countryCount: countryRecords.count,
-                          nameBytes: places.names.count,
-                          indexBytes: layout.totalBytes,
-                          decompressedBytes: decompressedBytes,
-                          seconds: Date().timeIntervalSince(started))
     }
 }
 

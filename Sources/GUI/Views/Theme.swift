@@ -86,11 +86,6 @@ struct PSChip: View {
     init(_ text: LocalizedStringKey, color: Color = .accentColor, icon: String? = nil) {
         self.text = Text(text); self.color = color; self.icon = icon
     }
-    /// A string that is already final, such as a name, is shown as it is.
-    @_disfavoredOverload
-    init(_ text: String, color: Color = .accentColor, icon: String? = nil) {
-        self.text = Text(verbatim: text); self.color = color; self.icon = icon
-    }
     /// A quiet annotation, not a button.
     ///
     /// These used to be saturated tinted capsules with a matching border, which
@@ -113,17 +108,5 @@ struct PSChip: View {
         }
         .padding(.horizontal, 6).padding(.vertical, 2)
         .background(.quaternary, in: Capsule())
-    }
-}
-
-struct PSPanel<Content: View>: View {
-    let content: () -> Content
-    init(@ViewBuilder content: @escaping () -> Content) { self.content = content }
-    var body: some View {
-        content()
-            .background(Color(nsColor: .controlBackgroundColor))
-            // 8 was a guess. Apple's grouped containers use 10 at this size,
-            // and the separator carries the edge, so the stroke is gone.
-            .clipShape(RoundedRectangle(cornerRadius: 10, style: .continuous))
     }
 }

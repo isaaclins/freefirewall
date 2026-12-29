@@ -6,59 +6,32 @@ public struct InternetAccessPolicy: Hashable, Sendable {
         public let purpose: String
         public let denyConsequences: String?
         public let relevance: String
-        public let isIncoming: Bool
-        public let networkProtocol: String?
-        public let port: String?
 
         public init(
             host: String,
             purpose: String,
             denyConsequences: String? = nil,
-            relevance: String = "Default",
-            isIncoming: Bool = false,
-            networkProtocol: String? = nil,
-            port: String? = nil
+            relevance: String = "Default"
         ) {
             self.host = host
             self.purpose = purpose
             self.denyConsequences = denyConsequences
             self.relevance = relevance
-            self.isIncoming = isIncoming
-            self.networkProtocol = networkProtocol
-            self.port = port
-        }
-    }
-
-    public struct Service: Hashable, Sendable {
-        public let name: String
-        public let purpose: String
-        public let identifier: String?
-
-        public init(name: String, purpose: String, identifier: String? = nil) {
-            self.name = name
-            self.purpose = purpose
-            self.identifier = identifier
         }
     }
 
     public let developerName: String?
     public let applicationDescription: String
-    public let website: String?
     public let connections: [Connection]
-    public let services: [Service]
 
     public init(
         developerName: String? = nil,
         applicationDescription: String,
-        website: String? = nil,
-        connections: [Connection] = [],
-        services: [Service] = []
+        connections: [Connection] = []
     ) {
         self.developerName = developerName
         self.applicationDescription = applicationDescription
-        self.website = website
         self.connections = connections
-        self.services = services
     }
 
     public func matchingConnections(for remoteHost: String?) -> [Connection] {
@@ -164,11 +137,10 @@ public final class InternetAccessPolicyLoader: @unchecked Sendable {
     /// can ship its own, so a bigger one is refused before it is read or
     /// parsed, and the inspector shows no policy section for that app.
     public static let maxPolicyFileBytes = 256 * 1024
-    /// Entries kept from a policy's Connections and Services lists. The
+    /// Entries kept from a policy's Connections list. The
     /// inspector shows only the connections that match one host, so a few
     /// hundred is far more than any real policy declares.
     public static let maxConnections = 256
-    public static let maxServices = 64
     /// Longest text kept from any one field, in UTF-16 code units (so at
     /// most a few KB, whatever the characters); longer text is cut, not
     /// dropped, except a host list, which is skipped (see parseConnections).
@@ -342,14 +314,11 @@ public final class InternetAccessPolicyLoader: @unchecked Sendable {
         guard let dictionary = object as? NSDictionary,
               let applicationDescription = budget.take(dictionary["ApplicationDescription"]) else { return nil }
         let developerName = budget.take(dictionary["DeveloperName"])
-        let website = budget.take(dictionary["Website"])
 
         return InternetAccessPolicy(
             developerName: developerName,
             applicationDescription: applicationDescription,
-            website: website,
-            connections: parseConnections(dictionary["Connections"], budget: budget),
-            services: parseServices(dictionary["Services"], budget: budget)
+            connections: parseConnections(dictionary["Connections"], budget: budget)
         )
     }
 
@@ -376,27 +345,7 @@ public final class InternetAccessPolicyLoader: @unchecked Sendable {
                 host: host,
                 purpose: purpose,
                 denyConsequences: budget.take(entry["DenyConsequences"]),
-                relevance: relevance ? "Essential" : "Default",
-                isIncoming: boolValue(entry["IsIncoming"]),
-                networkProtocol: budget.take(entry["NetworkProtocol"]),
-                port: budget.take(entry["Port"])
-            ))
-        }
-        return result
-    }
-
-    private static func parseServices(_ value: Any?, budget: TextBudget) -> [InternetAccessPolicy.Service] {
-        guard let entries = value as? NSArray else { return [] }
-        var result: [InternetAccessPolicy.Service] = []
-        for index in 0..<min(entries.count, maxServices) {
-            if budget.isSpent { break }
-            guard let entry = entry(entries[index]),
-                  let name = budget.take(entry["Name"]),
-                  let purpose = budget.take(entry["Purpose"]) else { continue }
-            result.append(InternetAccessPolicy.Service(
-                name: name,
-                purpose: purpose,
-                identifier: budget.take(entry["Identifier"])
+                relevance: relevance ? "Essential" : "Default"
             ))
         }
         return result
@@ -409,15 +358,5 @@ public final class InternetAccessPolicyLoader: @unchecked Sendable {
     private static func entry(_ value: Any) -> NSDictionary? {
         guard let entry = value as? NSDictionary, entry.count <= maxEntryKeys else { return nil }
         return entry
-    }
-
-    private static func boolValue(_ value: Any?) -> Bool {
-        if let value = value as? Bool {
-            return value
-        }
-        if let value = value as? NSNumber {
-            return value.boolValue
-        }
-        return false
     }
 }

@@ -240,14 +240,10 @@ expect(!officeLayer.contains { $0.id == homeRule.id }, "one profile can see anot
 pass("exactly two rule layers apply: Always plus the selected profile")
 
 let officePolicy = try store.profilePolicy(named: "Office HQ")
-expect(officePolicy.allowLayerCount == 2, "a profile with its own rules reports \(officePolicy.allowLayerCount) allow layers")
+expect(!officePolicy.profileRules.isEmpty, "a profile with its own rules reports none")
 let lockdownPolicy = try store.profilePolicy(named: "lockdown")
-expect(lockdownPolicy.allowLayerCount == 1, "a profile without its own rules reports more than one allow layer")
-for profile in store.allProfiles() {
-    let policy = try store.profilePolicy(named: profile.name)
-    expect(policy.allowLayerCount <= 2, "profile \(profile.name) exceeded two allow layers")
-}
-pass("no profile can ever produce a third allow layer")
+expect(lockdownPolicy.profileRules.isEmpty, "a profile without its own rules reports some")
+pass("a profile reports only its own rules on top of Always")
 
 // A fresh profile inherits Always immediately, by reference and not by copy.
 let fresh = try store.createProfile(name: "Cafe", mode: .alert)

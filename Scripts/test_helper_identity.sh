@@ -134,10 +134,6 @@ struct HelperIdentityHarness {
         failures.expect(AppBundleIdentity.current != AppBundleIdentity.running,
                         "the call-time read and the captured running identity are the same value, so staleness is invisible again")
 
-        let report = AppBundleIdentity.report()
-        failures.expect(report.isStale, "the identity report did not flag the stale process")
-        failures.expect(report.running == "0.2.0 (19)" && report.installed == "0.2.0 (20)",
-                        "the identity report collapsed running/installed: \(report)")
         failures.expect(!AppBundleIdentity.isStale(running: nil, installed: "0.2.0 (20)"),
                         "an unknown running identity was claimed to be stale")
         failures.expect(!AppBundleIdentity.isStale(running: "0.2.0 (20)", installed: nil),

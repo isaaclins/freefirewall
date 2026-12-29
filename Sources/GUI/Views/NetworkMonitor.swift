@@ -339,12 +339,3 @@ struct NetworkMonitorView: View {
         state.connections.filter { $0.latitude != nil && $0.longitude != nil }
     }
 }
-
-struct SmallStatRow: View {
-    let label: String
-    let value: String
-    var body: some View {
-        LabeledContent(label, value: value)
-            .lineLimit(1)
-    }
-}

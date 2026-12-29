@@ -653,8 +653,8 @@ var renamed = staleCopy
 renamed.processBundleId = "org.example.other"
 expect(RuleSigningTeam.keepingLearnedTeam(renamed, over: storedLearned).processTeamId == nil,
        "a rule edited to name another app drops the old app's team")
-expect(RuleSigningTeam.isWellFormed(chromeTeam) && RuleSigningTeam.isWellFormed(CodeSigningIdentity.appleTeam)
-       && !RuleSigningTeam.isWellFormed("eqhxz8m8av") && !RuleSigningTeam.isWellFormed("EQHXZ8M8A"),
+expect(RuleTransportBoundary.isWellFormedTeamId(chromeTeam) && RuleTransportBoundary.isWellFormedTeamId(CodeSigningIdentity.appleTeam)
+       && !RuleTransportBoundary.isWellFormedTeamId("eqhxz8m8av") && !RuleTransportBoundary.isWellFormedTeamId("EQHXZ8M8A"),
        "a team id must look like one Apple issues")
 expect((try? RuleTransportBoundary.validate(rule: Rule(processBundleId: "com.google.Chrome", processTeamId: "chrome team",
                                                          action: .allow))) == nil,

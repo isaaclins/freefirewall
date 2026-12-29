@@ -641,23 +641,23 @@ public enum PendingAlertRuleFactory {
         let temporary = expiresAt != nil
         let notes = "Created from “freefirewall alerts answer”"
 
+        var rule = Rule(processBundleId: descriptor.processBundleId,
+                        processTeamId: descriptor.processTeamId,
+                        processPath: descriptor.processPath.isEmpty ? nil : descriptor.processPath,
+                        processName: descriptor.processName.isEmpty ? nil : descriptor.processName,
+                        direction: descriptor.direction,
+                        action: action,
+                        profile: profile,
+                        notes: notes,
+                        temporary: temporary,
+                        expiresAt: expiresAt)
         switch scope {
         case .process:
             guard descriptor.processBundleId != nil || !descriptor.processPath.isEmpty else {
                 throw PendingAlertError.unsupportedScope(
                     "this alert carries no application identity, so a process-scoped rule would match nothing")
             }
-            let rule = Rule(processBundleId: descriptor.processBundleId,
-                            processTeamId: descriptor.processTeamId,
-                            processPath: descriptor.processPath.isEmpty ? nil : descriptor.processPath,
-                            processName: descriptor.processName.isEmpty ? nil : descriptor.processName,
-                            direction: descriptor.direction,
-                            action: action,
-                            scope: .process,
-                            profile: profile,
-                            notes: notes,
-                            temporary: temporary,
-                            expiresAt: expiresAt)
+            rule.scope = .process
             // The same placement as the alert window's answer (#880).
             let asked = Connection(pid: 0,
                                    processName: descriptor.processName,
@@ -675,71 +675,32 @@ public enum PendingAlertRuleFactory {
                 throw PendingAlertError.unsupportedScope(
                     "this alert has no resolvable host name, so a domain-scoped rule would match nothing; use --scope ip")
             }
-            return Rule(processBundleId: descriptor.processBundleId,
-                        processTeamId: descriptor.processTeamId,
-                        processPath: descriptor.processPath.isEmpty ? nil : descriptor.processPath,
-                        processName: descriptor.processName.isEmpty ? nil : descriptor.processName,
-                        remoteHost: descriptor.remoteHost,
-                        direction: descriptor.direction,
-                        action: action,
-                        scope: .domain,
-                        profile: profile,
-                        notes: notes,
-                        temporary: temporary,
-                        expiresAt: expiresAt)
+            rule.remoteHost = descriptor.remoteHost
+            rule.scope = .domain
         case .domainLevel(let level):
             // The same rule the alert panel saves for "<level> and
             // subdomains": `*.<level>`, which covers the level itself and
             // every name under it.
             let matched = try checkedDomainLevel(level, for: descriptor, suffixes: suffixes)
-            return Rule(processBundleId: descriptor.processBundleId,
-                        processTeamId: descriptor.processTeamId,
-                        processPath: descriptor.processPath.isEmpty ? nil : descriptor.processPath,
-                        processName: descriptor.processName.isEmpty ? nil : descriptor.processName,
-                        remoteHost: "*." + matched,
-                        direction: descriptor.direction,
-                        action: action,
-                        scope: .domain,
-                        profile: profile,
-                        notes: notes,
-                        temporary: temporary,
-                        expiresAt: expiresAt)
+            rule.remoteHost = "*." + matched
+            rule.scope = .domain
         case .ip:
             guard !descriptor.remoteIP.isEmpty,
                   RuleAddressValidator.rejectionReason(forRemoteIP: descriptor.remoteIP) == nil else {
                 throw PendingAlertError.unsupportedScope(
                     "this alert has no usable remote address, so an address-scoped rule would match nothing")
             }
-            return Rule(processBundleId: descriptor.processBundleId,
-                        processTeamId: descriptor.processTeamId,
-                        processPath: descriptor.processPath.isEmpty ? nil : descriptor.processPath,
-                        processName: descriptor.processName.isEmpty ? nil : descriptor.processName,
-                        remoteIP: descriptor.remoteIP,
-                        direction: descriptor.direction,
-                        action: action,
-                        scope: .ip,
-                        profile: profile,
-                        notes: notes,
-                        temporary: temporary,
-                        expiresAt: expiresAt)
+            rule.remoteIP = descriptor.remoteIP
+            rule.scope = .ip
         case .port:
             guard descriptor.remotePort > 0 else {
                 throw PendingAlertError.unsupportedScope(
                     "this alert carries no remote port, so a port-scoped rule would match nothing")
             }
-            return Rule(processBundleId: descriptor.processBundleId,
-                        processTeamId: descriptor.processTeamId,
-                        processPath: descriptor.processPath.isEmpty ? nil : descriptor.processPath,
-                        processName: descriptor.processName.isEmpty ? nil : descriptor.processName,
-                        remotePort: descriptor.remotePort,
-                        direction: descriptor.direction,
-                        action: action,
-                        scope: .port,
-                        profile: profile,
-                        notes: notes,
-                        temporary: temporary,
-                        expiresAt: expiresAt)
+            rule.remotePort = descriptor.remotePort
+            rule.scope = .port
         }
+        return rule
     }
 }
 

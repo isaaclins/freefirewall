@@ -69,24 +69,6 @@ public enum AppBundleIdentity {
         return running != installed
     }
 
-    /// The running and installed identities of the current process, kept apart
-    /// so no surface can collapse them into one misleading string.
-    public struct Report: Equatable, Sendable {
-        public let running: String?
-        public let installed: String?
-
-        public init(running: String?, installed: String?) {
-            self.running = running
-            self.installed = installed
-        }
-
-        public var isStale: Bool { AppBundleIdentity.isStale(running: running, installed: installed) }
-    }
-
-    public static func report() -> Report {
-        Report(running: running, installed: installed)
-    }
-
     /// Finds the canonical `.app` ancestor of an executable path.
     public static func containingAppURL(for executableURL: URL) -> URL? {
         var current = executableURL

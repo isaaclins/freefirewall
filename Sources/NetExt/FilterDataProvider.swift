@@ -48,8 +48,6 @@ struct FlowDestination: Equatable {
     /// flow. Process, bundle, port, and direction rules still apply.
     var isKnown: Bool { !host.isEmpty || !ip.isEmpty }
 
-    static let unknown = FlowDestination(host: "", ip: "", rejectedHostname: nil)
-
     /// Deliberately not a stored destination: used only to ask ResolverBypass
     /// about a flow with no address, because an empty address is its
     /// unconditional fail-open answer.
@@ -1700,13 +1698,6 @@ final class BundleIdentifierCache: @unchecked Sendable {
         }
         guard bundleIdentifier != nil || version != nil else { return .read(nil) }
         return .read(AppBundleMetadata(bundleIdentifier: bundleIdentifier, version: version))
-    }
-
-    /// Test seam: how many executable paths are currently held.
-    var cachedPathCount: Int {
-        os_unfair_lock_lock(lock)
-        defer { os_unfair_lock_unlock(lock) }
-        return entries.count
     }
 
     /// Test seam: how many paused flows are registered to be woken.

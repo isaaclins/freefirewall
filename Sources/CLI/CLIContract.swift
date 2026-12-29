@@ -163,28 +163,8 @@ enum CLIJSON {
         return encoder
     }
 
-    static func decoder() -> JSONDecoder {
-        let decoder = JSONDecoder()
-        decoder.dateDecodingStrategy = .custom { decoder in
-            let value = try decoder.singleValueContainer()
-            let string = try value.decode(String.self)
-            let fractional = ISO8601DateFormatter()
-            fractional.formatOptions = [.withInternetDateTime, .withFractionalSeconds]
-            if let date = fractional.date(from: string) { return date }
-            let plain = ISO8601DateFormatter()
-            plain.formatOptions = [.withInternetDateTime]
-            if let date = plain.date(from: string) { return date }
-            throw DecodingError.dataCorruptedError(in: value, debugDescription: "invalid ISO 8601 date")
-        }
-        return decoder
-    }
-
     static func encode<T: Encodable>(_ value: T) throws -> Data {
         try encoder().encode(value)
-    }
-
-    static func decode<T: Decodable>(_ type: T.Type, from data: Data) throws -> T {
-        try decoder().decode(type, from: data)
     }
 
     static func date(_ string: String) -> Date? {
@@ -249,21 +229,7 @@ enum CLIOutput {
 
     static func encodingFailure(command: String) -> Data {
         let error = CLIError(.internalFailure, message: encodingFailureMessage)
-        if let data = try? CLIJSON.encode(CLIEnvelope<EmptyPayload>.failure(command: command, error: error)) {
-            return data
-        }
-        return encodingFailureFallback(command: command, error: error)
-    }
-
-    static func encodingFailureFallback(command: String, error: CLIError) -> Data {
-        let object: [String: Any] = [
-            "schema": CLIEnvelope<EmptyPayload>.schema, "command": command, "ok": false,
-            "exitCode": error.exitCode.rawValue, "data": NSNull(),
-            "error": ["code": error.code, "message": error.message,
-                      "remediation": error.remediation.map { $0 as Any } ?? NSNull(),
-                      "exitCode": error.exitCode.rawValue],
-        ]
-        return (try? JSONSerialization.data(withJSONObject: object, options: [.prettyPrinted, .sortedKeys])) ?? Data()
+        return (try? CLIJSON.encode(CLIEnvelope<EmptyPayload>.failure(command: command, error: error))) ?? Data()
     }
 
     static func writeStdout(_ data: Data) {

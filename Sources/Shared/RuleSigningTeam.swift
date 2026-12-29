@@ -25,7 +25,7 @@ public enum RuleSigningTeam {
 
         public init?(_ observation: FlowObservation) {
             guard let bundleId = observation.processBundleId, !bundleId.isEmpty,
-                  let team = observation.processTeamId, isWellFormed(team) else { return nil }
+                  let team = observation.processTeamId, RuleTransportBoundary.isWellFormedTeamId(team) else { return nil }
             self.init(bundleId: bundleId, team: team, processPath: observation.processPath)
         }
     }
@@ -72,13 +72,6 @@ public enum RuleSigningTeam {
             if !taught.contains(sighting) { taught.append(sighting) }
         }
         return taught.isEmpty ? nil : (learned, taught)
-    }
-
-    /// A team id as Apple issues it (ten upper-case letters and digits), or
-    /// the Apple signer. Anything else could never match, so a rule carrying
-    /// it is refused instead of silently never applying.
-    public static func isWellFormed(_ team: String) -> Bool {
-        RuleTransportBoundary.isWellFormedTeamId(team)
     }
 
     /// What the Rules list shows for a rule's team.
