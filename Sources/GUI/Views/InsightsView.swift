@@ -160,7 +160,8 @@ struct InsightsView: View {
     /// take space when there is something to say.
     @ViewBuilder private var notices: some View {
         let hasNotice = notBlockingMessage != nil || model.errorMessage != nil || model.ruleAddedMessage != nil
-            || model.exportMessage != nil || model.recordingEnabled == false || showsRecordingUnreadable
+            || model.acceptMessage != nil || model.exportMessage != nil
+            || model.recordingEnabled == false || showsRecordingUnreadable
         if hasNotice {
             VStack(spacing: 8) {
                 if let message = notBlockingMessage {
@@ -182,6 +183,11 @@ struct InsightsView: View {
                 }
                 if let added = model.ruleAddedMessage {
                     NoticeCard(title: added, icon: "checkmark.circle", tint: .green)
+                }
+                // Suggest a Rule can end here on any tab, without opening
+                // Suggestions, when a rule already covers the row (#879).
+                if let suggestion = model.acceptMessage {
+                    NoticeCard(title: suggestion, icon: "checkmark.circle", tint: .green)
                 }
                 if let exported = model.exportMessage {
                     // A cut-off list is saved, but it is not the whole picture.
@@ -619,6 +625,7 @@ struct InsightsView: View {
             return
         }
         model.ruleAddedMessage = nil
+        model.acceptMessage = nil
         var draft = draft
         draft.action = action
         ruleEditorRequest = RuleEditorRequest(app: nil, rule: nil, draft: draft)
@@ -908,12 +915,6 @@ struct InsightsView: View {
             sectionTitle(String(localized: "Suggested rules"),
                          subtitle: String(localized: "none are active"),
                          note: String(localized: "Rules FreeFirewall suggests from what it recorded, each for one app and one destination. Nothing changes until you accept a suggestion, one at a time."))
-            if let message = model.acceptMessage {
-                Label(message, systemImage: "checkmark.circle")
-                    .font(.callout)
-                    .foregroundStyle(.green)
-                    .padding(.horizontal, 12).padding(.bottom, 6)
-            }
             if model.proposals.isEmpty && !model.isLoading {
                 emptyState(String(localized: "No suggestions in this range."))
             } else {
@@ -1727,6 +1728,7 @@ final class InsightsViewModel: ObservableObject {
                                             otherAppCount: destination.otherAppCount,
                                             lastSeen: destination.lastSeen)
         guard !isCoveredByExistingRule(proposal) else {
+            ruleAddedMessage = nil
             acceptMessage = String(localized: "A rule already covers \(proposal.destinationLabel) for \(proposal.appInlineName).")
             return
         }
@@ -1754,6 +1756,7 @@ final class InsightsViewModel: ObservableObject {
 
     func proposeRule(for proposal: InsightsProposedRule) {
         guard !isCoveredByExistingRule(proposal) else {
+            ruleAddedMessage = nil
             acceptMessage = String(localized: "A rule already covers \(proposal.destinationLabel) for \(proposal.appInlineName).")
             return
         }
