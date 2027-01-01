@@ -749,11 +749,9 @@ final class BlocklistManager: @unchecked Sendable {
 
     /// The feeds and what they block, for the app and the command-line tool.
     func ipFeedsReport(enforcementEnabled: Bool,
-                       addressTableRefused: Bool = false,
-                       resolverAddresses: [String] = []) -> IPFeedsReport {
+                       addressTableRefused: Bool = false) -> IPFeedsReport {
         let refused = enforcementEnabled && addressTableRefused && !currentIPBlocklist().isEmpty
-        let policy = ipBlocklistPolicy(enforcementEnabled: enforcementEnabled && !refused,
-                                       resolverAddresses: resolverAddresses)
+        let policy = ipBlocklistPolicy(enforcementEnabled: enforcementEnabled && !refused)
         return IPFeedsReport(feeds: policy.feeds, status: policy.status, addressTableRefused: refused)
     }
 
@@ -914,13 +912,12 @@ final class BlocklistManager: @unchecked Sendable {
         queue.sync { ipSet }
     }
 
-    /// One immutable value carrying the set, the bypasses that outrank it, and
-    /// whether enforcement is on at all.
-    func ipBlocklistPolicy(enforcementEnabled: Bool, resolverAddresses: [String] = []) -> IPBlocklistPolicy {
+    /// One immutable value carrying the set, its feeds, and whether enforcement
+    /// is on at all.
+    func ipBlocklistPolicy(enforcementEnabled: Bool) -> IPBlocklistPolicy {
         IPBlocklistPolicy(
             enforcementEnabled: enforcementEnabled,
             blocked: currentIPBlocklist(),
-            resolverAddresses: resolverAddresses,
             feeds: ipFeeds()
         )
     }

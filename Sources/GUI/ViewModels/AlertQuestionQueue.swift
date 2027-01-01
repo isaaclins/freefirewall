@@ -12,21 +12,14 @@ import Foundation
 struct PendingConnectionAlert: Identifiable {
     /// Stable for the life of the alert and shared with the helper, so the
     /// CLI can name exactly this question.
-    let id: UUID
+    let id = UUID()
     let connection: Connection
-    let reply: (Bool, Bool) -> Void
     /// Connections from the same app to the same destination that were
     /// allowed while this question was waiting. They are not new
     /// questions, but they did get through, so the dialog says how many
     /// and the log records them when the question closes (#245).
-    var repeatsAllowed: Int
-
-    init(id: UUID = UUID(), connection: Connection, repeatsAllowed: Int = 0, reply: @escaping (Bool, Bool) -> Void) {
-        self.id = id
-        self.connection = connection
-        self.repeatsAllowed = repeatsAllowed
-        self.reply = reply
-    }
+    var repeatsAllowed = 0
+    let reply: (Bool, Bool) -> Void
 
     /// Asks about the same thing as `connection`: one question per process
     /// and destination, so a chatty process cannot flood the queue. Web

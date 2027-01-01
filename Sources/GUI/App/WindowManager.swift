@@ -2,19 +2,6 @@ import AppKit
 import SwiftUI
 import Combine
 
-/// A menu action needs an Objective-C target. WindowManager is a plain Swift
-/// type, so the selector lives on this small object instead of reshaping the
-/// window manager around AppKit's dispatch.
-final class MenuActionTarget: NSObject {
-    private let handler: () -> Void
-
-    init(handler: @escaping () -> Void) {
-        self.handler = handler
-    }
-
-    @objc func perform(_ sender: Any?) { handler() }
-}
-
 /// The connection alert's panel.
 final class AlertPanel: NSPanel {
     // For a demo in the background; see DemoMode.activateApp (#943).

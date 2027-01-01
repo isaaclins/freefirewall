@@ -721,6 +721,17 @@ func insightsApp(for name: String, path: String?) -> InsightsAppSummary {
     InsightsAppSummary(appIdentity: path ?? name, displayName: name, processBundleId: nil, processPath: path,
                        destinationCount: 1, connectionCount: 3, bytesIn: 0, bytesOut: 0, lastSeen: nil)
 }
+func unresolvedNames(_ names: [String]) -> [String] {
+    InsightsUnresolvedDestination(remoteIP: "203.0.113.40", connectionCount: 5, appCount: names.count,
+                                  appNames: names, bytesIn: 0, bytesOut: 0, lastSeen: nil).appInlineNames
+}
+equal(unresolvedNames(["com.apple.WebKit.Networking"]), [WebContentProcess.inlineName],
+      "No Name describes the shared web process even without a path")
+equal(unresolvedNames(["Mail", "com.apple.WebKit.Networking", "TV"]), ["Mail", WebContentProcess.inlineName, "TV"],
+      "No Name keeps the other names in order")
+equal(unresolvedNames(["Safari", "Weather"]), ["Safari", "Weather"], "ordinary names stay unchanged")
+equal(unresolvedNames([]), [], "an empty sample stays empty")
+
 let webInsightsApp = insightsApp(for: "com.apple.WebKit.Networking", path: webKitPath)
 equal(webInsightsApp.appTitle, WebContentProcess.title, "an Insights row for the shared WebKit process is titled as web content")
 equal(webInsightsApp.appInlineName, WebContentProcess.inlineName, "and is named as web content inside a sentence")

@@ -68,8 +68,6 @@ enum MainWindowMetrics {
     static let sidebarMaxWidth: CGFloat = 320
     /// Wide enough to hit, narrow enough to read as a seam.
     static let sidebarHandleWidth: CGFloat = 6
-    /// The divider between the sidebar and the content.
-    static let dividerWidth: CGFloat = 1
     /// What the pages pad their own headers by.
     static let contentInset: CGFloat = 12
     /// The pane widths a page lays itself out with. Each page used to declare
@@ -208,7 +206,7 @@ struct MainWindowView: View {
         .listStyle(.sidebar)
         .scrollContentBackground(.hidden)
         // The material, and only the material, extends under the title bar.
-        .background(VisualEffectView(material: .sidebar).ignoresSafeArea())
+        .background(VisualEffectView().ignoresSafeArea())
         .onAppear {
             DispatchQueue.main.async { sidebarAcceptsSelection = true }
         }

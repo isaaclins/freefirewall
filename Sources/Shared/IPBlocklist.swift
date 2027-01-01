@@ -8,8 +8,8 @@ import Glibc
 // IP and CIDR blocklists (issue #51).
 //
 // These feeds are a different product from the domain blocklists. Domain lists
-// are names matched by the DNS proxy; these are addresses, matched where
-// addresses are actually seen: the pf anchor and the extension's per-flow path.
+// are names matched by the DNS proxy; these are addresses, matched in the pf
+// anchor.
 // The two are never merged, so "blocklists filter DNS names only" stays true
 // for the thing it describes.
 //
@@ -20,9 +20,9 @@ import Glibc
 //     an address shape the rest of the firewall would refuse. In particular the
 //     prefix-length bounds established by #37 and #41 (0...32 for IPv4, 0...128
 //     for IPv6) are enforced there, before this file ever sees a number.
-//   * Safety is decided before matching, not by the feed. Loopback, the app's
-//     own traffic, DHCP, and the configured resolvers can never be blocked, no
-//     matter what a feed lists.
+//   * Safety is decided before matching, not by the feed. Loopback, DNS, DHCP,
+//     and the configured resolvers can never be blocked, no matter what a feed
+//     lists.
 //   * Cost is paid once, when a feed is loaded. Ranges are normalized, sorted
 //     and merged at load time; a lookup is a binary search over contiguous
 //     storage and allocates nothing, so #38's removal of per-flow work stays
@@ -226,10 +226,8 @@ public struct IPv6Value: Comparable, Hashable, Sendable {
 /// prefix bounds only as a local guard, so that no mask can ever be built from
 /// an unbounded value even if a caller forgets the validator.
 public enum IPBlocklistAddress {
-    /// A parsed destination carried into the verdict path. Once this value is
-    /// made, membership checks below touch only integers and contiguous arrays.
-    /// The extension can create one alongside its existing flow destination
-    /// parsing and reuse it for every address-feed check.
+    /// A parsed address. Membership checks on it touch only integers and
+    /// contiguous arrays.
     public struct Value: Sendable, Equatable {
         public let ipv4: UInt32?
         public let ipv6: IPv6Value?
@@ -357,14 +355,9 @@ public struct IPBlocklistSet: Sendable {
 
     /// - Parameters:
     ///   - entries: candidate address or CIDR text.
-    ///   - dropProtectedDestinations: true for a blocking set, where loopback,
-    ///     local networks, link-local, multicast, unspecified and broadcast
-    ///     must never enter. False only for exemption sets, where those
-    ///     addresses are exactly what has to be representable.
     ///   - limit: hard ceiling on retained ranges.
     public init(
         entries: [String],
-        dropProtectedDestinations: Bool = true,
         limit: Int = IPBlocklistLimits.maxRanges
     ) {
         let rangeLimit = min(max(0, limit), IPBlocklistLimits.maxRanges)
@@ -392,7 +385,7 @@ public struct IPBlocklistSet: Sendable {
             // An entry that merely overlaps one of those is dropped whole
             // rather than trimmed: a partially applied CIDR is a surprise, and
             // erring towards not blocking is the safe direction.
-            if dropProtectedDestinations, PFHostValidator.protectedDestinationReason(for: entry) != nil {
+            if PFHostValidator.protectedDestinationReason(for: entry) != nil {
                 rejected += 1
                 continue
             }
@@ -494,8 +487,7 @@ public struct IPBlocklistSet: Sendable {
         return contains(address)
     }
 
-    /// Allocation-free membership after the caller has parsed the flow's
-    /// destination. This is the API intended for the extension verdict path.
+    /// Allocation-free membership for an already parsed address.
     public func contains(_ address: IPBlocklistAddress.Value) -> Bool {
         if let ipv4 = address.ipv4 { return contains(ipv4: ipv4) }
         if let ipv6 = address.ipv6 { return contains(ipv6: ipv6) }
@@ -503,27 +495,11 @@ public struct IPBlocklistSet: Sendable {
     }
 
     public func contains(ipv4 address: UInt32) -> Bool {
-        var probes = 0
-        return Self.search(v4Starts, v4Ends, for: address, probes: &probes)
+        Self.search(v4Starts, v4Ends, for: address)
     }
 
     public func contains(ipv6 address: IPv6Value) -> Bool {
-        var probes = 0
-        return Self.search(v6Starts, v6Ends, for: address, probes: &probes)
-    }
-
-    /// How many range comparisons one lookup makes. Tests use this to prove
-    /// the search is logarithmic without relying on wall-clock time.
-    func lookupProbes(ipv4 address: UInt32) -> (found: Bool, probes: Int) {
-        var probes = 0
-        let found = Self.search(v4Starts, v4Ends, for: address, probes: &probes)
-        return (found, probes)
-    }
-
-    func lookupProbes(ipv6 address: IPv6Value) -> (found: Bool, probes: Int) {
-        var probes = 0
-        let found = Self.search(v6Starts, v6Ends, for: address, probes: &probes)
-        return (found, probes)
+        Self.search(v6Starts, v6Ends, for: address)
     }
 
     /// Binary search for the last range starting at or below `address`.
@@ -531,14 +507,12 @@ public struct IPBlocklistSet: Sendable {
     private static func search<Value: Comparable>(
         _ starts: ContiguousArray<Value>,
         _ ends: ContiguousArray<Value>,
-        for address: Value,
-        probes: inout Int
+        for address: Value
     ) -> Bool {
         var low = 0
         var high = starts.count - 1
         var candidate = -1
         while low <= high {
-            probes += 1
             let mid = (low + high) / 2
             if starts[mid] <= address {
                 candidate = mid
@@ -563,115 +537,26 @@ public struct IPBlocklistSet: Sendable {
 
 // MARK: - Enforcement policy
 
-/// Why a lookup answered the way it did. The exempt cases are not "not found":
-/// they are guarantees, and naming them keeps them testable.
-public enum IPBlocklistVerdict: String, Sendable, Equatable {
-    case notEnforced
-    case exemptOwnTraffic
-    case exemptLoopback
-    case exemptInfrastructurePort
-    case exemptResolver
-    case blocked
-    case allowed
-
-    public var isBlocked: Bool { self == .blocked }
-}
-
-/// An immutable pairing of a loaded set with the bypasses that outrank it.
-///
-/// The bypasses are evaluated before the set, always, so no feed can block
-/// loopback, FreeFirewall's own traffic, DHCP, or a configured resolver. They are
-/// not a filter applied to the feed, which could be forgotten; they are the
-/// first branches of the lookup.
+/// A loaded set, the feeds it came from, and whether enforcement is on.
 public struct IPBlocklistPolicy: Sendable {
-    /// Ports that carry the machine's ability to be on a network at all.
-    public static let infrastructurePorts: Set<Int> = [53, 67, 68, 546, 547]
-
     public let enforcementEnabled: Bool
     public let blocked: IPBlocklistSet
-    /// Configured DNS resolvers, exempt regardless of port.
-    public let resolvers: IPBlocklistSet
     public let feeds: [IPBlocklistFeed]
 
-    public static let disabled = IPBlocklistPolicy(
-        enforcementEnabled: false,
-        blocked: .empty,
-        resolvers: .empty,
-        feeds: []
-    )
+    public static let disabled = IPBlocklistPolicy(enforcementEnabled: false, blocked: .empty)
 
     public init(
         enforcementEnabled: Bool,
         blocked: IPBlocklistSet,
-        resolvers: IPBlocklistSet,
-        feeds: [IPBlocklistFeed]
+        feeds: [IPBlocklistFeed] = []
     ) {
         self.enforcementEnabled = enforcementEnabled
         self.blocked = blocked
-        self.resolvers = resolvers
         self.feeds = feeds
     }
 
-    public init(
-        enforcementEnabled: Bool,
-        blocked: IPBlocklistSet,
-        resolverAddresses: [String] = [],
-        feeds: [IPBlocklistFeed] = []
-    ) {
-        self.init(
-            enforcementEnabled: enforcementEnabled,
-            blocked: blocked,
-            // An exemption set keeps protected addresses on purpose: a resolver
-            // is very often on a local network.
-            resolvers: resolverAddresses.isEmpty
-                ? .empty
-                : IPBlocklistSet(entries: resolverAddresses, dropProtectedDestinations: false, limit: 256),
-            feeds: feeds
-        )
-    }
-
     public func withEnforcement(_ enabled: Bool) -> IPBlocklistPolicy {
-        IPBlocklistPolicy(enforcementEnabled: enabled, blocked: blocked, resolvers: resolvers, feeds: feeds)
-    }
-
-    public func withResolverAddresses(_ addresses: [String]) -> IPBlocklistPolicy {
-        IPBlocklistPolicy(
-            enforcementEnabled: enforcementEnabled,
-            blocked: blocked,
-            resolverAddresses: addresses,
-            feeds: feeds
-        )
-    }
-
-    /// The whole verdict path. Pure, allocation-free, and safe to call from a
-    /// per-flow context.
-    public func verdict(remoteIP: String, remotePort: Int, isOwnTraffic: Bool) -> IPBlocklistVerdict {
-        guard let address = IPBlocklistAddress.parse(remoteIP) else {
-            return enforcementEnabled && Self.infrastructurePorts.contains(remotePort)
-                ? .exemptInfrastructurePort
-                : (enforcementEnabled ? .allowed : .notEnforced)
-        }
-        return verdict(address: address, remotePort: remotePort, isOwnTraffic: isOwnTraffic)
-    }
-
-    /// Allocation-free verdict overload for the per-flow path. The caller
-    /// should pass the already parsed flow destination rather than asking the
-    /// extension to parse the same text a second time.
-    public func verdict(
-        address: IPBlocklistAddress.Value,
-        remotePort: Int,
-        isOwnTraffic: Bool
-    ) -> IPBlocklistVerdict {
-        guard enforcementEnabled else { return .notEnforced }
-        if isOwnTraffic { return .exemptOwnTraffic }
-        if Self.isLoopback(address) { return .exemptLoopback }
-        if Self.infrastructurePorts.contains(remotePort) { return .exemptInfrastructurePort }
-        if resolvers.contains(address) { return .exemptResolver }
-        return blocked.contains(address) ? .blocked : .allowed
-    }
-
-    public func isBlocked(remoteIP: String, remotePort: Int, isOwnTraffic: Bool) -> Bool {
-        verdict(remoteIP: remoteIP, remotePort: remotePort, isOwnTraffic: isOwnTraffic).isBlocked
+        IPBlocklistPolicy(enforcementEnabled: enabled, blocked: blocked, feeds: feeds)
     }
 
     public static func isLoopback(_ ip: String) -> Bool {

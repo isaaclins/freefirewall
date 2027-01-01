@@ -2,7 +2,9 @@
 # Runs sparkle_tool from Scripts/release.sh with a stub `curl` that hands it a
 # local archive. The generate_appcast inside gets the update signing key, so an
 # archive that isn't the pinned one must stop the release before it is
-# unpacked. Nothing touches the network.
+# unpacked. Also compares the two places that pin Sparkle: project.yml for the
+# framework in the app, release.sh for the generate_appcast that makes the
+# update feed. Nothing touches the network.
 set -euo pipefail
 
 ROOT_REAL="$(cd "$(dirname "$0")/.." && pwd)"
@@ -23,6 +25,19 @@ done
 
 [[ "$(grep -Ec '^SPARKLE_SHA256="[0-9a-f]{64}"$' "$RELEASE")" == 1 ]] || \
   fail "release.sh does not pin one SHA-256 in SPARKLE_SHA256"
+
+# Renovate only updates project.yml, so release.sh has to follow by hand.
+APP_VERSION="$(awk '
+  /^[^ #]/ { packages = ($1 == "packages:"); sparkle = 0 }
+  packages && /^  [^ #]/ { sparkle = ($1 == "Sparkle:") }
+  sparkle && $1 == "exactVersion:" { gsub(/["\047]/, "", $2); print $2 }
+' "$ROOT_REAL/project.yml")"
+TOOLS_VERSION="$(sed -nE 's/^SPARKLE_VERSION="([^"]*)".*/\1/p' "$RELEASE")"
+[[ -n "$APP_VERSION" ]] || fail "found no exactVersion for Sparkle in project.yml"
+[[ -n "$TOOLS_VERSION" ]] || fail "found no SPARKLE_VERSION in release.sh"
+if [[ -n "$APP_VERSION" && -n "$TOOLS_VERSION" && "$APP_VERSION" != "$TOOLS_VERSION" ]]; then
+  fail "project.yml builds the app with Sparkle $APP_VERSION, but release.sh makes the update feed with Sparkle $TOOLS_VERSION; set SPARKLE_VERSION and SPARKLE_SHA256 in release.sh to match"
+fi
 
 mkdir -p "$WORK/archive/bin" "$WORK/stubs"
 printf '#!/bin/sh\nexit 0\n' >"$WORK/archive/bin/generate_appcast"

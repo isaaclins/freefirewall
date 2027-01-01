@@ -371,13 +371,6 @@ final class HelperBundleWatchdog: @unchecked Sendable {
                    "bundle watchdog: watching \(probe.bundleURL?.path ?? "") every \(public: Int(Self.pollInterval))s; \(public: BundleAbsenceTracker.requiredConsecutiveAbsences) separated absences over \(public: Int(BundleAbsenceTracker.minimumAbsenceSpan))s are required before enforcement is stood down")
     }
 
-    func stop() {
-        lock.lock()
-        timer?.cancel()
-        timer = nil
-        lock.unlock()
-    }
-
     /// One observation and its consequence. Returns the outcome so a harness can
     /// assert on the real decision path rather than on a copy of it.
     @discardableResult

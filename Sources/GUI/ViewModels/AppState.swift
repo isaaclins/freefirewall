@@ -458,12 +458,6 @@ final class AppState: ObservableObject {
         applyEnforcementToggle()
     }
 
-    enum Prefs {
-        static let enforcement = AppPreferences.Key.enforcement
-        static let showSpeeds = AppPreferences.Key.showSpeeds
-        static let alertsAllSpaces = AppPreferences.Key.alertsAllSpaces
-    }
-
     let helper = HelperClient()
     private var processUsages: [ProcessUsage] = []
 

@@ -26,8 +26,6 @@ enum HelperInstallState: Equatable {
     case wrongLocation
     /// register() itself failed; carries the message from macOS.
     case failed(String)
-
-    var isHealthy: Bool { self == .enabled }
 }
 
 enum HelperVersionState: Equatable {
@@ -842,10 +840,6 @@ final class HelperClient: NSObject, ObservableObject {
         })
     }
 
-    func setMode(_ m: AppMode) {
-        setMode(m) { _, _ in }
-    }
-
     func setMode(_ m: AppMode, completion: @MainActor @escaping (Bool, String?) -> Void) {
         guard let proxy = remote else {
             completion(false, String(localized: "The FreeFirewall helper is not connected."))
@@ -1001,10 +995,6 @@ final class HelperClient: NSObject, ObservableObject {
         }
     }
 
-    func addRule(_ rule: Rule) {
-        addRule(rule) { _, _ in }
-    }
-
     func addRule(_ rule: Rule, completion: @MainActor @escaping (Bool, String?) -> Void) {
         guard let data = try? RuleTransportBoundary.encodeSingleRule(rule) else {
             completion(false, String(localized: "Could not encode the rule within the single-rule transport limits."))
@@ -1037,24 +1027,6 @@ final class HelperClient: NSObject, ObservableObject {
         }, completion: { ok, message in
             Task { @MainActor in completion(ok, message) }
         })
-    }
-
-    func reloadRules(_ rules: [Rule], completion: @MainActor @escaping (Bool, String?) -> Void) {
-        guard let data = try? RuleTransportBoundary.encodeRuleBatch(rules) else {
-            completion(false, String(localized: "Could not encode the rule batch within the transport limits."))
-            return
-        }
-        guard let proxy = remote else {
-            completion(false, String(localized: "The FreeFirewall helper is not connected."))
-            return
-        }
-        proxy.reloadRules(rulesJSON: data) { ok, message in
-            Task { @MainActor in completion(ok, message) }
-        }
-    }
-
-    func removeRule(id: UUID) {
-        removeRule(id: id) { _, _ in }
     }
 
     func removeRule(id: UUID, completion: @MainActor @escaping (Bool, String?) -> Void) {
@@ -1438,14 +1410,6 @@ final class HelperClient: NSObject, ObservableObject {
     func setExtensionRules(_ rules: [Rule]) {
         guard let data = try? FreeSnitchWireCodec.encode(rules) else { return }
         remote?.setExtensionRules?(data) { _, _ in }
-    }
-
-    func installPF() {
-        remote?.installPF { _, _ in }
-    }
-
-    func uninstallPF() {
-        remote?.uninstallPF { _, _ in }
     }
 }
 

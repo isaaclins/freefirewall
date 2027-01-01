@@ -108,8 +108,7 @@ struct IPFeedsSection: View {
     private func load(keepingFailure: Bool = false) {
         guard state.helperConnected else { return }
         if DemoMode.isOn {
-            report = report.map { Self.demoReport(from: $0, enforcing: state.enforcementEnabled) }
-                ?? Self.demoReport(enforcing: state.enforcementEnabled)
+            report = Self.demoReport(from: report, enforcing: state.enforcementEnabled)
             return
         }
         state.helper.listIPFeeds { value, error in
@@ -157,15 +156,9 @@ struct IPFeedsSection: View {
         IPBlocklistCatalog.defaults[2].id: 642
     ]
 
-    private static func demoReport(enforcing: Bool) -> IPFeedsReport {
-        var feeds = IPBlocklistCatalog.defaults
-        feeds[0].enabled = true
-        return demoReport(from: IPFeedsReport(feeds: feeds, status: IPBlocklistPolicy.disabled.status),
-                          enforcing: enforcing)
-    }
-
     private static func demoReport(from report: IPFeedsReport?, enforcing: Bool) -> IPFeedsReport {
         var feeds = report?.feeds ?? IPBlocklistCatalog.defaults
+        if report == nil { feeds[0].enabled = true }
         for index in feeds.indices {
             if feeds[index].enabled {
                 feeds[index].entryCount = demoCounts[feeds[index].id] ?? 0

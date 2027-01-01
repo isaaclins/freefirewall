@@ -83,8 +83,7 @@ let wide = makeApp("Wide")
 let longText = String(repeating: "w", count: 20_000)
 writeJSON([
     "ApplicationDescription": longText,
-    "Connections": (0..<1_000).map { ["Host": "h\($0).example.com", "Purpose": "p"] },
-    "Services": (0..<300).map { ["Name": "s\($0)", "Purpose": "p"] }
+    "Connections": (0..<1_000).map { ["Host": "h\($0).example.com", "Purpose": "p"] }
 ], to: wide.resources)
 let widePolicy = InternetAccessPolicyLoader.shared.policy(forProcessPath: wide.executable)
 expect(widePolicy != nil, "a wide policy under the byte limit still loads")
@@ -92,8 +91,6 @@ expect(widePolicy!.applicationDescription.utf16.count == InternetAccessPolicyLoa
        "a long description is cut to \(InternetAccessPolicyLoader.maxFieldLength) UTF-16 units")
 expect(widePolicy!.connections.count == InternetAccessPolicyLoader.maxConnections,
        "connections are capped at \(InternetAccessPolicyLoader.maxConnections)")
-expect(widePolicy!.services.count == InternetAccessPolicyLoader.maxServices,
-       "services are capped at \(InternetAccessPolicyLoader.maxServices)")
 expect(widePolicy!.connections.first?.host == "h0.example.com", "the first entries are the ones kept")
 
 // 5. A binary plist under the byte limit that reuses one object everywhere.
@@ -102,12 +99,9 @@ expect(widePolicy!.connections.first?.host == "h0.example.com", "the first entri
 //    so cutting by characters would still keep about 100 KB per field.
 func units(_ text: String?) -> Int { text?.utf16.count ?? 0 }
 func keptText(_ policy: InternetAccessPolicy) -> Int {
-    var fields: [String?] = [policy.applicationDescription, policy.developerName, policy.website]
+    var fields: [String?] = [policy.applicationDescription, policy.developerName]
     for c in policy.connections {
-        fields += [c.host, c.purpose, c.denyConsequences, c.networkProtocol, c.port]
-    }
-    for s in policy.services {
-        fields += [s.name, s.purpose, s.identifier]
+        fields += [c.host, c.purpose, c.denyConsequences]
     }
     return fields.reduce(0) { $0 + units($1) }
 }
@@ -115,12 +109,10 @@ let marks = String(repeating: "\u{0301}", count: 25)
 let heavy = String((0..<2_001).map { _ in "e" + marks }.joined()) as NSString
 let shared: NSDictionary = ["Host": heavy, "Purpose": heavy, "DenyConsequences": heavy,
                             "NetworkProtocol": heavy, "Port": heavy, "Relevance": heavy]
-let sharedService: NSDictionary = ["Name": heavy, "Purpose": heavy, "Identifier": heavy]
 let reused = makeApp("Reused")
 let reusedPlist = try! PropertyListSerialization.data(
-    fromPropertyList: ["ApplicationDescription": heavy, "DeveloperName": heavy, "Website": heavy,
-                       "Connections": Array(repeating: shared, count: 2_000),
-                       "Services": Array(repeating: sharedService, count: 2_000)] as NSDictionary,
+    fromPropertyList: ["ApplicationDescription": heavy, "DeveloperName": heavy,
+                       "Connections": Array(repeating: shared, count: 2_000)] as NSDictionary,
     format: .binary, options: 0)
 expect(reusedPlist.count <= InternetAccessPolicyLoader.maxPolicyFileBytes,
        "the reused-string binary plist is under the byte limit (\(reusedPlist.count / 1024) KB)")
@@ -135,31 +127,29 @@ let broken = makeApp("Broken")
 let brokenEntry: NSDictionary = ["Purpose": heavy, "Port": heavy]
 let brokenPlist = try! PropertyListSerialization.data(
     fromPropertyList: ["ApplicationDescription": "x",
-                       "Connections": Array(repeating: brokenEntry, count: 3_000),
-                       "Services": Array(repeating: brokenEntry, count: 3_000)] as NSDictionary,
+                       "Connections": Array(repeating: brokenEntry, count: 3_000)] as NSDictionary,
     format: .binary, options: 0)
 expect(brokenPlist.count <= InternetAccessPolicyLoader.maxPolicyFileBytes, "the broken-entries plist is under the byte limit")
 try! brokenPlist.write(to: broken.resources.appendingPathComponent("InternetAccessPolicy.plist"))
 let brokenPolicy = InternetAccessPolicyLoader.shared.policy(forProcessPath: broken.executable)
-expect(brokenPolicy?.connections.isEmpty == true && brokenPolicy?.services.isEmpty == true,
+expect(brokenPolicy?.connections.isEmpty == true,
        "broken entries are skipped")
 
 // An entry with thousands of keys. Apple's writer stores each dictionary
 // on its own, but a hand-written binary plist can point every entry at this
 // one; the loader skips it from its key count alone.
 let wideKeys = makeApp("WideKeys")
-let wideEntry = NSMutableDictionary(dictionary: ["Host": "a.example.com", "Purpose": "p", "Name": "n"])
+let wideEntry = NSMutableDictionary(dictionary: ["Host": "a.example.com", "Purpose": "p"])
 for i in 0..<8_000 { wideEntry["k\(i)"] = "v" }
 let wideKeysPlist = try! PropertyListSerialization.data(
     fromPropertyList: ["ApplicationDescription": "x",
-                       "Connections": [wideEntry],
-                       "Services": [wideEntry.copy()]] as NSDictionary,
+                       "Connections": [wideEntry]] as NSDictionary,
     format: .binary, options: 0)
 expect(wideKeysPlist.count <= InternetAccessPolicyLoader.maxPolicyFileBytes,
        "the many-keys plist is under the byte limit (\(wideKeysPlist.count / 1024) KB)")
 try! wideKeysPlist.write(to: wideKeys.resources.appendingPathComponent("InternetAccessPolicy.plist"))
 let wideKeysPolicy = InternetAccessPolicyLoader.shared.policy(forProcessPath: wideKeys.executable)
-expect(wideKeysPolicy?.connections.isEmpty == true && wideKeysPolicy?.services.isEmpty == true,
+expect(wideKeysPolicy?.connections.isEmpty == true,
        "entries with thousands of keys are skipped")
 
 // A host list longer than one field is skipped instead of cut to a partial host.

@@ -463,18 +463,6 @@ struct UnsavedRememberedAnswerNotice: View {
     }
 }
 
-struct AlertOverlayContainer: View {
-    @EnvironmentObject var state: AppState
-    var body: some View {
-        ZStack {
-            if let alert = state.pendingAlerts.first {
-                Color.black.opacity(0.35).ignoresSafeArea()
-                ConnectionAlertView(alert: alert).environmentObject(state)
-            }
-        }
-    }
-}
-
 /// Content for the standalone floating alert panel (no dimming backdrop).
 /// Shows the first pending alert; updates to the next one as each is resolved.
 /// Carries the size the alert card actually wants out to the window that hosts

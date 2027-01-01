@@ -196,7 +196,7 @@ public final class IPASNCache: @unchecked Sendable {
         let staging = indexURL.appendingPathExtension("building")
         try? fileManager.removeItem(at: staging)
         do {
-            _ = try Self.buildIndex(ipv4CSV: downloaded[0], ipv6CSV: downloaded[1], to: staging)
+            try Self.buildIndex(ipv4CSV: downloaded[0], ipv6CSV: downloaded[1], to: staging)
             // Prove the new file opens before it replaces the working one.
             let candidate = try ASNIndex(contentsOf: staging)
             if fileManager.fileExists(atPath: indexURL.path) {
@@ -485,19 +485,9 @@ final class ASNIndex: @unchecked Sendable {
 // MARK: - Index building
 
 extension IPASNCache {
-    public struct BuildStats: Sendable {
-        public let ipv4RangeCount: Int
-        public let ipv6RangeCount: Int
-        public let organizationCount: Int
-        public let nameBytes: Int
-        public let indexBytes: Int
-        public let seconds: TimeInterval
-    }
-
     /// Streams both CSVs (start, end, asn, organisation) into the binary
     /// index. Peak memory is the organisation table, not the database.
-    static func buildIndex(ipv4CSV: URL, ipv6CSV: URL, to output: URL) throws -> BuildStats {
-        let started = Date()
+    static func buildIndex(ipv4CSV: URL, ipv6CSV: URL, to output: URL) throws {
         let writer = try GeoIndexWriter(url: output)
         try writer.appendPadding(to: ASNIndexFormat.headerBytes)
         let row = GeoCSVRow()
@@ -601,9 +591,5 @@ extension IPASNCache {
         header.totalBytes = UInt64(layout.totalBytes)
         header.builtAt = Date().timeIntervalSince1970
         try writer.finish(header: header)
-
-        return BuildStats(ipv4RangeCount: v4Count, ipv6RangeCount: v6Count,
-                          organizationCount: orgRecords.count, nameBytes: names.count,
-                          indexBytes: layout.totalBytes, seconds: Date().timeIntervalSince(started))
     }
 }

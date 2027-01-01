@@ -389,22 +389,12 @@ public struct ProfilePolicy: Hashable, Sendable {
         self.selectedBlocklistIDs = selectedBlocklistIDs
     }
 
-    /// The rule layer count is deliberately fixed. There is no profile parent
-    /// or inherited allow layer that could make precedence ambiguous.
-    public var allowLayerCount: Int {
-        profileRules.isEmpty ? 1 : 2
-    }
-
     public var activeRuleCount: Int {
         rules.filter(\.enabled).count
     }
 
     public var activeProfileRuleCount: Int {
         profileRules.filter(\.enabled).count
-    }
-
-    public var denyRuleCount: Int {
-        rules.filter { $0.enabled && $0.action == .deny }.count
     }
 }
 
@@ -798,12 +788,4 @@ public struct AppConstants {
 
     public static let dnsProxyPort: UInt16 = 53
     public static let defaultDoHUpstream = "https://cloudflare-dns.com/dns-query"
-
-    public static var supportDir: URL {
-        let base = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask).first
-            ?? URL(fileURLWithPath: NSHomeDirectory()).appendingPathComponent("Library/Application Support")
-        let dir = base.appendingPathComponent("FreeSnitch", isDirectory: true)
-        try? FileManager.default.createDirectory(at: dir, withIntermediateDirectories: true)
-        return dir
-    }
 }
