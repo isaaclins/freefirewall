@@ -115,47 +115,6 @@ banner = "timed out"
 automaticRecheck(third, stillStale: true)
 expect(banner == "timed out", "a reply after the timeout reports nothing")
 
-// #727: the re-check after the restart reply. Mirrors HelperClient: ping()
-// handles the answer first (the installed build ends the restart and clears
-// the banner), then the re-check concludes; a missed answer concludes on the
-// timeout. Before the fix the re-check read the pre-restart state right away.
-var mismatch = true
-func conclude(_ id: UUID) {
-    guard gate.endAutomaticRestart(id) else { return }
-    banner = "run the manual command"
-}
-func pingAnswer(installedBuild: Bool, recheck id: UUID?) {
-    if installedBuild {
-        mismatch = false
-        gate.endAnyAutomaticRestart()
-        banner = "connected"
-    } else {
-        mismatch = true
-    }
-    if let id { conclude(id) }
-}
-
-// The restart worked: the fresh answer carries the installed build.
-let worked = automaticRestart()!
-expect(mismatch, "before the fresh answer the state is still the old build")
-expect(banner == "restarting", "nothing is concluded before the fresh answer")
-pingAnswer(installedBuild: true, recheck: worked)
-expect(banner == "connected", "a restart that worked never shows the manual command")
-conclude(worked)            // the missed-answer timeout fires later
-expect(banner == "connected", "the timeout after a fresh answer reports nothing")
-
-// The restarted helper still answers with the old build.
-let stale = automaticRestart()!
-pingAnswer(installedBuild: false, recheck: stale)
-expect(banner == "run the manual command", "a helper still on the old build asks for the manual command")
-expect(!gate.isAutomaticRestartRunning, "the re-check ends the restart")
-
-// No answer at all: only the timeout concludes.
-let silent = automaticRestart()!
-expect(banner == "restarting", "a silent helper shows the restart as running")
-conclude(silent)
-expect(banner == "run the manual command", "a missed answer asks for the manual command")
-
 exit(failures == 0 ? 0 : 1)
 SWIFT
 

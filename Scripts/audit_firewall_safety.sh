@@ -314,20 +314,8 @@ require_text "$CLI_PARSER" "RuleAddressValidator.rejectionReason(forRemoteIP: va
   "the CLI stores --ip without validating it"
 require_text "$HELPER" "RuleAddressValidator.rejectionReason(forRemoteIP: rule.remoteIP)" \
   "the helper trusts its callers to have validated rule addresses"
-for ingest_func in 'func addRule[(]' 'func reloadRules[(]'; do
-  ingest_body="$(awk -v start="$ingest_func" '
-    $0 ~ start {
-      active = 1
-      depth = 0
-    }
-    active {
-      print
-      opens = gsub(/\{/, "{")
-      closes = gsub(/\}/, "}")
-      depth += opens - closes
-      if (depth == 0) exit
-    }
-  ' "$HELPER")"
+for ingest_func in 'func addRule(' 'func reloadRules('; do
+  ingest_body="$(swift_function_body "$HELPER" "$ingest_func")"
   reason_line="$(printf '%s\n' "$ingest_body" | grep -nF 'rejectionReason(for:' | head -1 | cut -d: -f1 || true)"
   persist_line="$(printf '%s\n' "$ingest_body" | grep -nF 'mutatePolicy' | head -1 | cut -d: -f1 || true)"
   [[ -n "$reason_line" && -n "$persist_line" ]] \
@@ -837,19 +825,7 @@ require_text "$FILTER" "resolveQueue.async" \
   "bundle identifier plist reads are not handed to a background queue"
 require_text "$FILTER" "private let lock: UnsafeMutablePointer<os_unfair_lock_s>" \
   "the bundle identifier cache does not hold its lock at a stable address"
-connection_body="$(awk '
-  /private func connection\(from flow: NEFilterSocketFlow\) -> \(Connection, identity: FlowIdentity\)/ {
-    active = 1
-    depth = 0
-  }
-  active {
-    print
-    opens = gsub(/\{/, "{")
-    closes = gsub(/\}/, "}")
-    depth += opens - closes
-    if (depth == 0) exit
-  }
-' "$FILTER")"
+connection_body="$(swift_function_body "$FILTER" 'private func connection(from flow: NEFilterSocketFlow) -> (Connection, identity: FlowIdentity)')"
 [[ -n "$connection_body" ]] || fail "the extension no longer resolves a bundle identifier for the flow"
 if grep -Eq 'Data\(contentsOf:|PropertyListSerialization|SecStaticCode|SecCodeCopy' <<<"$connection_body"; then
   fail "the verdict path reads an Info.plist or checks a signature synchronously"
@@ -899,19 +875,7 @@ require_text "$FILTER" "static func isUnspecifiedAddress" \
   "the extension no longer classifies the unspecified address"
 require_text "$FILTER" "FlowDestination.resolve(endpointHost: host, remoteHostname: flow.remoteHostname)" \
   "the flow to connection mapping no longer goes through the destination classifier"
-destination_body="$(awk '
-  /static func resolve\(endpointHost/ {
-    active = 1
-    depth = 0
-  }
-  active {
-    print
-    opens = gsub(/\{/, "{")
-    closes = gsub(/\}/, "}")
-    depth += opens - closes
-    if (depth == 0) exit
-  }
-' "$FILTER")"
+destination_body="$(swift_function_body "$FILTER" 'static func resolve(endpointHost')"
 [[ -n "$destination_body" ]] || fail "the destination classifier no longer has a resolve function to audit"
 unspecified_line="$(printf '%s\n' "$destination_body" | grep -nF 'isUnspecifiedAddress(endpointHost)' | head -1 | cut -d: -f1 || true)"
 construct_line="$(printf '%s\n' "$destination_body" | grep -nF 'return FlowDestination(' | head -1 | cut -d: -f1 || true)"
@@ -951,38 +915,14 @@ flag_line="$(printf '%s\n' "$reporting_body" | grep -nF 'verdict.shouldReport = 
   || fail "late-destination reporting is not restricted to flows whose destination was unknown"
 (( guard_line < flag_line )) \
   || fail "late-destination reporting is requested before checking that the destination was unknown"
-report_body="$(awk '
-  /override func handle\(_ report: NEFilterReport\)/ {
-    active = 1
-    depth = 0
-  }
-  active {
-    print
-    opens = gsub(/\{/, "{")
-    closes = gsub(/\}/, "}")
-    depth += opens - closes
-    if (depth == 0) exit
-  }
-' "$FILTER")"
+report_body="$(swift_function_body "$FILTER" 'override func handle(_ report: NEFilterReport)')"
 [[ -n "$report_body" ]] || fail "the extension no longer handles flow reports"
 if grep -Eq 'resumeFlow|updateFlow|Verdict|pause|sleep|DispatchSemaphore|\.sync' <<<"$report_body"; then
   fail "the flow report path touches a verdict or blocks, so a late destination could delay or change a flow"
 fi
 
 # Nothing on the verdict path may wait, for a destination or for anything else.
-new_flow_body="$(awk '
-  /override func handleNewFlow\(/ {
-    active = 1
-    depth = 0
-  }
-  active {
-    print
-    opens = gsub(/\{/, "{")
-    closes = gsub(/\}/, "}")
-    depth += opens - closes
-    if (depth == 0) exit
-  }
-' "$FILTER")"
+new_flow_body="$(swift_function_body "$FILTER" 'override func handleNewFlow(')"
 [[ -n "$new_flow_body" ]] || fail "the extension no longer implements handleNewFlow"
 if grep -Eq 'DispatchSemaphore|\.sync|sleep|\.wait\(|filterDataVerdict' <<<"$new_flow_body"; then
   fail "handleNewFlow waits or defers its decision instead of returning a verdict immediately"
@@ -1050,19 +990,7 @@ fi
 # the script with no message instead of naming the missing requirement.
 requirement_count="$( { grep -RohF 'let requirementText = "anchor apple generic"' "$CODE_ROOT/Sources" --include='*.swift' || true; } | wc -l | tr -d ' ')"
 [[ "$requirement_count" == "1" ]] || fail "the GUI XPC requirement is duplicated or missing"
-accept_body="$(awk '
-  /shouldAcceptNewConnection newConnection: NSXPCConnection/ {
-    active = 1
-    depth = 0
-  }
-  active {
-    print
-    opens = gsub(/\{/, "{")
-    closes = gsub(/\}/, "}")
-    depth += opens - closes
-    if (depth == 0) exit
-  }
-' "$IPC")"
+accept_body="$(swift_function_body "$IPC" 'shouldAcceptNewConnection newConnection: NSXPCConnection')"
 validation_line="$(printf '%s\n' "$accept_body" | grep -nF 'XPCPeerValidator.isTrustedGUI(newConnection)' | head -1 | cut -d: -f1 || true)"
 resume_line="$(printf '%s\n' "$accept_body" | grep -nF 'newConnection.resume()' | head -1 | cut -d: -f1 || true)"
 accept_line="$(printf '%s\n' "$accept_body" | grep -nF 'return true' | head -1 | cut -d: -f1 || true)"
@@ -1231,19 +1159,7 @@ if grep -Fq 'let askTimeoutQueue = DispatchQueue(label: "io.isaaclins.freesnitch
   fail "the DNS ask timeout shares the DNS handling queue it is supposed to unblock"
 fi
 
-coordinator_body="$(awk '
-  /^final class DNSAskCoordinator/ {
-    active = 1
-    depth = 0
-  }
-  active {
-    print
-    opens = gsub(/\{/, "{")
-    closes = gsub(/\}/, "}")
-    depth += opens - closes
-    if (depth == 0) exit
-  }
-' "$HELPER")"
+coordinator_body="$(swift_function_body "$HELPER" 'final class DNSAskCoordinator')"
 [[ -n "$coordinator_body" ]] || fail "the helper no longer has a DNSAskCoordinator to audit"
 
 # The bound, the timeout, and the no-client path each have to resolve the ask,

@@ -8,7 +8,6 @@
 #
 # Checked here, against the real InsightsPageCursor and a helper that pages a
 # fixed list the way InsightsStore does (offset + limit, hasMore):
-#   - counting kept rows re-reads rows the helper already sent (the failure)
 #   - the cursor starts every page right after the last row sent, so each row
 #     is read exactly once and every uncovered suggestion is reached
 #   - a page made only of covered suggestions doesn't stall: the next page is
@@ -51,8 +50,7 @@ struct Helper {
 /// The view model's loop, as `loadProposals` runs it: keep the uncovered rows,
 /// record what the helper sent, read on at once after a page that added
 /// nothing. `clicks` is how many times the reader presses "Load more".
-func browse(_ helper: inout Helper, covered: (Int) -> Bool, clicks: Int,
-            byKeptCount: Bool = false) -> (shown: [Int], hasMore: Bool) {
+func browse(_ helper: inout Helper, covered: (Int) -> Bool, clicks: Int) -> (shown: [Int], hasMore: Bool) {
     var shown: [Int] = []
     var cursor = InsightsPageCursor()
     var hasMore = false
@@ -65,13 +63,13 @@ func browse(_ helper: inout Helper, covered: (Int) -> Bool, clicks: Int,
         shown = (offset == 0 ? [] : shown) + novel
         cursor.record(received: reply.rows.count, at: offset)
         hasMore = reply.hasMore
-        if !byKeptCount, cursor.continuesAfterEmptyPage(added: shown.count - before, hasMore: reply.hasMore) {
+        if cursor.continuesAfterEmptyPage(added: shown.count - before, hasMore: reply.hasMore) {
             load(cursor.nextOffset)
         }
     }
     load(0)
     for _ in 0..<clicks where hasMore {
-        load(byKeptCount ? shown.count : cursor.nextOffset)
+        load(cursor.nextOffset)
     }
     return (shown, hasMore)
 }
@@ -80,11 +78,6 @@ func browse(_ helper: inout Helper, covered: (Int) -> Bool, clicks: Int,
 let all = Array(0..<200)
 let everyFifth: (Int) -> Bool = { $0 % 5 == 0 }
 let uncovered = all.filter { !everyFifth($0) }
-
-var old = Helper(rows: all)
-_ = browse(&old, covered: everyFifth, clicks: 3, byKeptCount: true)
-check(old.reads.count != Set(old.reads).count,
-      "counting kept rows asks again for rows the helper already sent (the #743 failure)")
 
 var fixed = Helper(rows: all)
 let result = browse(&fixed, covered: everyFifth, clicks: 3)

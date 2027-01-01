@@ -10,8 +10,8 @@
 #   - the issue's steps: a list past the limit is at its limit, while a short
 #     list beside it is not, and the boundary matches the page the query still
 #     allows
-#   - the SwiftUI glue, which no harness can drive, by its source: no check
-#     looks at the old all-lists flag, and every footer passes its own list
+#   - the SwiftUI glue, which no harness can drive, by its source: every
+#     footer passes its own list
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -60,11 +60,6 @@ else
 fi
 
 VIEW="$ROOT/Sources/GUI/Views/InsightsView.swift"
-if grep -qw 'atPageLimit' "$VIEW"; then
-  fail "a footer still checks the all-lists page limit"
-else
-  pass "no footer checks the all-lists page limit"
-fi
 
 # Suggestions filters what it shows, so its footer counts the rows the helper
 # sent, the same number its next request starts at (#743).

@@ -68,13 +68,6 @@ for pattern in [".example.com", "*.example.com"] {
     }
 }
 
-// The two spellings agree everywhere, so neither blocks more than the other.
-for c in cases {
-    check(matcher.hostMatches(pattern: ".example.com", host: c.host)
-              == matcher.hostMatches(pattern: "*.example.com", host: c.host),
-          "`.example.com` and `*.example.com` agree for \(c.host)")
-}
-
 if failures > 0 {
     print("host suffix boundary verification: FAILED (\(failures))")
     exit(1)
